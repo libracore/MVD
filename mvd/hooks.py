@@ -161,6 +161,9 @@ has_permission = {
 # Hook on document methods and events
 
 doc_events = {
+    "User": {
+        "validate_reset_password": "mvd.mvd.utils.web_login.validate_reset_password"
+    },
     "*": {
         "after_insert": "mvd.mvd.doctype.camt_import.reset_protokoll.protokolliere_neuen_beleg"
     },

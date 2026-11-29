@@ -1,10 +1,11 @@
 # -*- coding: utf-8 -*-
-# Copyright (c) 2025, libracore and contributors
+# Copyright (c) 2025-2026, libracore and contributors
 # For license information, please see license.txt
 
 from __future__ import unicode_literals
 import frappe
 from frappe.utils import cint
+from mvd.mvd.utils.web_login import WEB_LOGIN_SUFFIX, get_web_login_user, get_web_login_member_number, is_web_login_user
 
 @frappe.whitelist()
 def login(**api_request):
@@ -14,9 +15,9 @@ def login(**api_request):
         if '@' in api_request['user']:
             mitglied = get_mitglied_nummer(api_request['user'])
         elif 'MV0' in api_request['user']:
-            mitglied = "{0}@login.ch".format(api_request['user'])
+            mitglied = get_web_login_user(api_request['user'])
         elif 'MV' not in api_request['user']:
-            mitglied = "MV{0}@login.ch".format(api_request['user'])
+            mitglied = get_web_login_user("MV{0}".format(api_request['user']))
     
     if 'pwd' in api_request:
         if mitglied and api_request['pwd']:
@@ -43,9 +44,9 @@ def reset(**api_request):
             mitglied = get_mitglied_nummer(api_request['user'])
             email = api_request['user']
         elif 'MV0' in api_request['user']:
-            mitglied = "{0}@login.ch".format(api_request['user'])
+            mitglied = get_web_login_user(api_request['user'])
         elif 'MV' not in api_request['user']:
-            mitglied = "MV{0}@login.ch".format(api_request['user'])
+            mitglied = get_web_login_user("MV{0}".format(api_request['user']))
     
         if mitglied:
             if cint(frappe.db.get_value("User", mitglied, "enabled")) != 1:
@@ -96,7 +97,7 @@ def get_mitglied_nummer(user):
     if len(mitgliedschaften) != 1:
         return False
     
-    return "{0}@login.ch".format(mitgliedschaften[0].mitglied_nr)
+    return get_web_login_user(mitgliedschaften[0].mitglied_nr)
 
 def check_credentials(user, pwd, clear=False):
     if clear:
@@ -132,7 +133,7 @@ def check_hash_based_credentials(reset_hash):
                                    FROM `tabUser`
                                    WHERE `reset_password_key` = %(reset_hash)s
                                    AND `name` LIKE %(member_pattern)s
-    """, {"reset_hash": reset_hash, "member_pattern": "%@login.ch"}, as_dict=True)
+    """, {"reset_hash": reset_hash, "member_pattern": "%" + WEB_LOGIN_SUFFIX}, as_dict=True)
     if len(potential_user) == 1:
         if cint(frappe.db.get_value("User", potential_user[0].name, "enabled")) != 1:
             return failed_login()
@@ -161,7 +162,7 @@ def update_pwd(user, reset_hash, pwd, clear):
                                    FROM `tabUser`
                                    WHERE `reset_password_key` = %(reset_hash)s
                                    AND `name` LIKE %(member_pattern)s
-        """, {"reset_hash": reset_hash, "member_pattern": "%@login.ch"}, as_dict=True)
+        """, {"reset_hash": reset_hash, "member_pattern": "%" + WEB_LOGIN_SUFFIX}, as_dict=True)
         if len(potential_user) == 1:
             user_doc = frappe.get_doc("User", potential_user[0].name)
     
@@ -229,14 +230,14 @@ def generate_reset_hash(user, email, hash_only=False):
     
     if not hash_only:
         from mvd.mvd.doctype.mitgliedschaft.mitgliedschaft import get_mitglied_id_from_nr
-        mitglied_id = get_mitglied_id_from_nr(mitglied_nr=user.replace("@login.ch", ""))
+        mitglied_id = get_mitglied_id_from_nr(mitglied_nr=get_web_login_member_number(user))
         anrede = frappe.db.get_value("Mitgliedschaft", mitglied_id, "briefanrede") or "Guten Tag"
         if cint(frappe.db.get_value("MVD Settings", "MVD Settings", "pwd_reset_an_testadresse")) == 1:
             email = frappe.db.get_value("MVD Settings", "MVD Settings", "pwd_reset_testadresse")
         else:
             if not email:
                 email = frappe.db.get_value("Mitgliedschaft", mitglied_id, "e_mail_1")
-        if not email:
+        if not email or is_web_login_user(email):
             return server_error()
 
         sender = frappe.db.get_value("MVD Settings", "MVD Settings", 'pwd_reset_sender')
@@ -248,7 +249,7 @@ def generate_reset_hash(user, email, hash_only=False):
         reset_url = frappe.db.get_value("MVD Settings", "MVD Settings", 'reset_url')
         args = {
             'link': "{0}/?reset_hash={1}".format(reset_url, key),
-            'mitglied_nr': user.replace("@login.ch", "").replace("mv", "MV"),
+            'mitglied_nr': get_web_login_member_number(user).replace("mv", "MV"),
             'anrede': anrede
         }
         if not sender or not subject or not template or not reset_url:
@@ -302,7 +303,7 @@ RETURNS
 '''
 
 def success_data(mitglied_nr):
-    mitglied_nr = mitglied_nr.replace("@login.ch", "")
+    mitglied_nr = get_web_login_member_number(mitglied_nr)
     from mvd.mvd.doctype.mitgliedschaft.mitgliedschaft import get_mitglied_id_from_nr
     mitglied_id = get_mitglied_id_from_nr(mitglied_nr=mitglied_nr)
 

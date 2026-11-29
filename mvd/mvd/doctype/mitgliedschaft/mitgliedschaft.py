@@ -9,6 +9,7 @@ import requests
 from PyPDF2 import PdfFileWriter
 import re
 import frappe
+from mvd.mvd.utils.web_login import get_web_login_user
 from mvd.mvd.utils.rechnungs_bankkonto import get_rechnungs_bankkonto
 from frappe import _
 from frappe.model.document import Document
@@ -3109,7 +3110,7 @@ def reactivate_web_login(mitgliedschaft):
     if not old_doc or old_doc.status_c != 'Inaktiv' or mitgliedschaft.status_c != 'Regulär':
         return
 
-    user_id = "{0}@login.ch".format(mitgliedschaft.mitglied_nr)
+    user_id = get_web_login_user(mitgliedschaft.mitglied_nr)
     if not frappe.db.exists("User", user_id):
         # Ein fehlendes Konto wird anschliessend in validate() erstellt
         mitgliedschaft.web_login_user_created = 0
@@ -3130,8 +3131,9 @@ def disable_web_login(mitglied_nr):
 def _disable_web_login(mitglied_nr):
     active_members = frappe.db.sql("""SELECT COUNT(`name`) AS `qty` FROM `tabMitgliedschaft` WHERE `mitglied_nr` = '{0}' AND `status_c` NOT IN ('Inaktiv', 'Ausschluss')""".format(mitglied_nr), as_dict=True)[0].qty
     if active_members < 1:
-        if frappe.db.exists("User", "{0}@login.ch".format(mitglied_nr)):
-            frappe.db.set_value("User", "{0}@login.ch".format(mitglied_nr), "enabled", 0)
+        user_id = get_web_login_user(mitglied_nr)
+        if frappe.db.exists("User", user_id):
+            frappe.db.set_value("User", user_id, "enabled", 0)
 
 def validate_member_addresses(limit=0, sektion=None):
     if limit == 0:

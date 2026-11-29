@@ -6,6 +6,7 @@ from __future__ import unicode_literals
 from PyPDF2 import PdfFileWriter
 import datetime
 import frappe
+from mvd.mvd.utils.web_login import get_web_login_user
 from frappe import _
 from frappe.utils import cint
 from frappe.utils.pdf import get_file_data_from_writer
@@ -881,19 +882,19 @@ def get_sprache(language='de'):
 
 def create_web_login_user(mitglied_nr):
     if "MV" in mitglied_nr and len(mitglied_nr) > 2:
-        user_id = "{0}@login.ch".format(mitglied_nr)
+        user_id = get_web_login_user(mitglied_nr)
         if not frappe.db.exists("User", user_id):
             try:
                 web_login_user = frappe.get_doc({
                     "doctype": "User",
                     "email": user_id,
-                    "first_name": user_id.replace("@login.ch", ""),
+                    "first_name": mitglied_nr,
                     "last_name": "WebLogin",
                     "send_welcome_email": 0
                 })
                 web_login_user.insert(ignore_permissions=True)
             except Exception as err:
-                frappe.log_error("{0}\n\n{1}".format(user_id.replace("@login.ch", ""), str(err)), 'create_web_login_user')
+                frappe.log_error("{0}\n\n{1}".format(mitglied_nr, str(err)), 'create_web_login_user')
     return
 
 @frappe.whitelist()
