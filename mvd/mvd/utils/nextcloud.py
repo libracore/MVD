@@ -6,7 +6,7 @@ from __future__ import unicode_literals
 import frappe
 from frappe.utils.file_manager import save_file
 from frappe.utils.password import get_decrypted_password
-from frappe.utils import cint
+from frappe.utils import cint, escape_html
 import urllib.parse as urlparse
 import requests
 import posixpath
@@ -253,6 +253,7 @@ class NCSettings():
     def upload_files(self, folder_path, files):
         """
         Lädt Dateien in den angegebenen Nextcloud-Ordner hoch.
+        Bestehende Dateien mit gleichem Namen werden nicht überschrieben.
         files = Liste von (filename, bytes)
 
         Beispiele:
@@ -289,10 +290,19 @@ class NCSettings():
                 resp = s.put(
                     url,
                     data=file_bytes,
-                    headers={"Content-Type": mime_type},
+                    headers={"Content-Type": mime_type, "If-None-Match": "*"},
                     verify=self.VERIFY_TLS
                 )
                 print("resp: ", str(resp))
+                if resp.status_code == 412:
+                    frappe.throw(
+                        '''
+                            Eine Datei mit dem Namen "{0}" existiert bereits in diesem Ordner.<br>
+                            Bitte benennen Sie die neue Datei um und laden Sie sie erneut hoch.<br>
+                            Die bestehende Datei wurde nicht verändert.
+                        '''.format(escape_html(filename)),
+                        title="Dateiname bereits vorhanden"
+                    )
                 if resp.status_code not in (200, 201, 204):
                     resp.raise_for_status()
                 
