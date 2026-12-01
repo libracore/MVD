@@ -2289,6 +2289,7 @@ function prepare_mvd_mail_composer(e, forward=false) {
         sender: default_sender,
         last_email,
         is_a_reply: true,
+        draft_action: forward ? 'forward' : $target.is('.reply-link-all') ? 'reply_all' : 'reply',
         subject: forward ? __("Fw: {0}", [last_email.subject]):''
     };
 

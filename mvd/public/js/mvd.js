@@ -634,7 +634,28 @@ frappe.mvd.MailComposer = Class.extend({
     },
 
     load_draft: function() {
-        return this.draft_reference ? this.draft_request('load_draft_mail') : Promise.resolve(null);
+        if (!this.draft_reference) return Promise.resolve(null);
+        return this.draft_request('load_draft_mail').then(draft => {
+            if (!draft) return null;
+            var saved = (draft.state.context || {}).mail_context;
+            var current = this.get_draft_context();
+            if (saved && saved.action === current.action && saved.communication === current.communication &&
+                    (current.action === 'new' || current.communication)) {
+                return draft;
+            }
+            this.replace_draft = true;
+            return null;
+        });
+    },
+
+    get_draft_context: function() {
+        var action = this.draft_action || (this.forward ? 'forward' : this.is_a_reply ? 'reply' : 'new');
+        var email = action !== 'new' && (this.last_email ||
+            (this.frm && this.frm.timeline.get_last_email(true)));
+        return {
+            action: action,
+            communication: (email && email.name) || ''
+        };
     },
 
     get_draft_fieldnames: function() {
@@ -690,6 +711,7 @@ frappe.mvd.MailComposer = Class.extend({
             selection: this.get_attachment_selection(),
             attachments: this.attachments || [],
             context: {
+                mail_context: this.get_draft_context(),
                 is_a_reply: this.is_a_reply || false,
                 forward: this.forward || false,
                 reply_added: this.reply_added || '',
@@ -1021,10 +1043,11 @@ frappe.mvd.MailComposer = Class.extend({
     save_as_draft: function(force) {
         if (!this.draft_reference || this.sent) return Promise.resolve();
         var snapshot = JSON.stringify(this.get_draft_state());
-        if (!force && snapshot === this.draft_snapshot) return Promise.resolve(this.draft);
+        if (!force && !this.replace_draft && snapshot === this.draft_snapshot) return Promise.resolve(this.draft);
         return this.draft_request('save_draft_mail', {mail: snapshot}).then(draft => {
             this.draft = draft;
             this.draft_snapshot = snapshot;
+            this.replace_draft = false;
             return draft;
         });
     },

@@ -13,6 +13,8 @@ frappe.ui.form.on('Communication', {
                         doc: cur_frm.doc,
                         frm: cur_frm,
                         subject: __("Re: {0}", [frm.doc.subject]),
+                        draft_action: 'reply',
+                        last_email: frm.doc,
                         recipients: frm.doc.sender,
                         attach_document_print: false,
                         real_name: cur_frm.doc.real_name || cur_frm.doc.contact_display || cur_frm.doc.contact_name
@@ -26,6 +28,8 @@ frappe.ui.form.on('Communication', {
                         doc: cur_frm.doc,
                         frm: cur_frm,
                         subject: __("Re: {0}", [frm.doc.subject]),
+                        draft_action: 'reply_all',
+                        last_email: frm.doc,
                         recipients: frm.doc.sender,
                         attach_document_print: false,
                         real_name: cur_frm.doc.real_name || cur_frm.doc.contact_display || cur_frm.doc.contact_name
@@ -38,6 +42,8 @@ frappe.ui.form.on('Communication', {
                         doc: cur_frm.doc,
                         frm: cur_frm,
                         subject: __("Fw: {0}", [frm.doc.subject]),
+                        draft_action: 'forward',
+                        last_email: frm.doc,
                         recipients: frm.doc.sender,
                         attach_document_print: false,
                         real_name: cur_frm.doc.real_name || cur_frm.doc.contact_display || cur_frm.doc.contact_name
