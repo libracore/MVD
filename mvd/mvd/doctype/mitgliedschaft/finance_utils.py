@@ -234,3 +234,84 @@ def quittung_drucken(sales_invoice):
     frappe.local.response.filecontent = pdf
     frappe.local.response.type = "download"
     frappe.local.response.content_type = "application/pdf"
+
+
+# Todesfall: offene Rechnungen abbrechen (#2285)
+# -----------------------------------------------
+
+def _offene_rechnungen_todesfall(mitgliedschaft):
+    '''
+        Alle offenen (gebuchten, nicht bezahlten) Ausgangsrechnungen einer Mitgliedschaft.
+        Fakultative Rechnungen (HV, Spenden) werden bewusst nicht abgebrochen.
+        Teilweise bezahlte Ausgangsrechnungen werden markiert: sie sind mit einer Zahlung verknüpft und
+        können nicht einfach abgebrochen werden.
+        Rundungsdifferenzen gelten nicht als Teilzahlung, massgebend ist der gebuchte Rechnungsbetrag.
+    '''
+    return frappe.db.sql("""SELECT
+                                `name`,
+                                `mitgliedschafts_jahr` AS `jahr`,
+                                `ist_mitgliedschaftsrechnung`,
+                                `grand_total` AS `betrag`,
+                                `outstanding_amount` AS `offen`,
+                                IF(`outstanding_amount` < IF(`rounding_adjustment` AND `rounded_total`, `rounded_total`, `grand_total`), 1, 0) AS `teilbezahlt`
+                            FROM `tabSales Invoice`
+                            WHERE `mv_mitgliedschaft` = %s
+                            AND `docstatus` = 1
+                            AND `status` != 'Paid'
+                            AND `outstanding_amount` > 0
+                            ORDER BY `posting_date`""", (mitgliedschaft,), as_dict=True)
+
+@frappe.whitelist()
+def get_offene_rechnungen_todesfall(mitgliedschaft):
+    frappe.get_doc("Mitgliedschaft", mitgliedschaft).check_permission("read")
+    return _offene_rechnungen_todesfall(mitgliedschaft)
+
+def _todesfall_abbrechen(doctype, name):
+    doc = frappe.get_doc(doctype, name)
+    if doc.docstatus != 1:
+        return
+    # Berechtigung wurde in todesfall_rechnungen_abbrechen geprüft (MV_MA + Schreibrecht auf die Mitgliedschaft);
+    # MV_MA darf Mahnungen sonst nicht stornieren.
+    doc.flags.ignore_permissions = True
+    doc.cancel()
+    doc.add_comment('Comment', text='Abgebrochen aufgrund Todesfall')
+
+@frappe.whitelist()
+def todesfall_rechnungen_abbrechen(mitgliedschaft):
+    if "MV_MA" not in frappe.get_roles():
+        frappe.throw("Sie haben keine Berechtigung zur Ausführung dieser Aktion.", frappe.PermissionError)
+    mitgliedschaft = frappe.get_doc("Mitgliedschaft", mitgliedschaft)
+    mitgliedschaft.check_permission("write")
+    if mitgliedschaft.status_c != 'Gestorben':
+        frappe.throw("Rechnungen können nur bei einer Mitgliedschaft mit Status «Gestorben» abgebrochen werden.")
+    if mitgliedschaft.todesfall_uebernahme:
+        frappe.throw("Die Mitgliedschaft wird übernommen, die Rechnungen werden darum nicht abgebrochen.")
+
+    abgebrochen = []
+    nicht_abgebrochen = []
+    for rechnung in _offene_rechnungen_todesfall(mitgliedschaft.name):
+        if rechnung.teilbezahlt:
+            nicht_abgebrochen.append("{0}: teilweise bezahlt".format(rechnung.name))
+            continue
+        try:
+            mahnungen = frappe.db.sql("""SELECT DISTINCT `parent`
+                                        FROM `tabMahnung Invoices`
+                                        WHERE `sales_invoice` = %s
+                                        AND `docstatus` = 1""", (rechnung.name,), as_dict=True)
+            for mahnung in mahnungen:
+                _todesfall_abbrechen('Mahnung', mahnung.parent)
+            _todesfall_abbrechen('Sales Invoice', rechnung.name)
+            frappe.db.commit()
+            abgebrochen.append(rechnung.name)
+        except Exception as err:
+            frappe.db.rollback()
+            frappe.log_error(frappe.get_traceback(), "Todesfall: Rechnung {0} abbrechen".format(rechnung.name))
+            nicht_abgebrochen.append("{0}: {1}".format(rechnung.name, err))
+
+    if abgebrochen:
+        mitgliedschaft.add_comment('Comment', text='Aufgrund Todesfall abgebrochen: {0}'.format(', '.join(abgebrochen)))
+
+    return {
+        'abgebrochen': abgebrochen,
+        'nicht_abgebrochen': nicht_abgebrochen
+    }
