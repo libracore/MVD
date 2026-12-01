@@ -1004,7 +1004,7 @@ def create_neue_beratung(termin_block_data, art, ort, berater_in, telefonnummer,
         
         termin_block_data = json.loads(termin_block_data)
         # Den aktuellen Slot mit der ursprünglichen Auswahl abgleichen (#2168)
-        slot_berater_in, slot_orte = get_berater_in_und_orte_aus_slots(termin_block_data)
+        slot_berater_in, slot_orte = get_berater_in_und_orte_aus_slots(termin_block_data, sperren=True)
         if berater_in != slot_berater_in:
             frappe.throw("Die Berater*in des gewählten Termins wurde in der Zwischenzeit im Arbeitsplan geändert. Bitte wählen Sie die Termine erneut aus.")
         berater_in = slot_berater_in
@@ -1381,15 +1381,43 @@ def get_termin_block_data(abp_zuweisungen):
     get_berater_in_und_orte_aus_slots(return_data)
     return return_data
 
-def get_berater_in_und_orte_aus_slots(termin_block_data):
+def get_berater_in_und_orte_aus_slots(termin_block_data, sperren=False):
     if not isinstance(termin_block_data, list) or not termin_block_data:
         frappe.throw("Bitte wählen Sie mindestens einen Termin aus.")
-    berater_in = None
-    orte = {}
+    referenzen = []
     for termin in termin_block_data:
         if not isinstance(termin, dict) or not isinstance(termin.get('referenz'), str) or not termin['referenz']:
             frappe.throw("Die Terminauswahl enthält eine ungültige Slot-Referenz. Bitte wählen Sie die Termine erneut aus.")
-        slot = frappe.db.get_value("APB Zuweisung", termin['referenz'], ['beratungsperson', 'art_ort'], as_dict=True)
+        referenzen.append(termin['referenz'])
+    if len(set(referenzen)) != len(referenzen):
+        frappe.throw("Ein Termin wurde mehrfach ausgewählt. Bitte wählen Sie die Termine erneut aus.")
+
+    slots = {}
+    if sperren:
+        # Gleiche Reihenfolge bei Mehrfachauswahl, die Sperren gelten bis zum Request-Commit!
+        for referenz in sorted(referenzen):
+            slot = frappe.db.sql("""
+                SELECT `beratungsperson`, `art_ort`
+                FROM `tabAPB Zuweisung`
+                WHERE `name` = %s FOR UPDATE
+            """, (referenz,), as_dict=True)
+            if not slot:
+                frappe.throw("Ein gewählter Termin existiert nicht mehr. Bitte wählen Sie die Termine erneut aus.")
+            slots[referenz] = slot[0]
+        
+        belegt = frappe.db.sql("""
+            SELECT `name` FROM `tabBeratung Termin`
+            WHERE `abp_referenz` IN ({0})
+            LIMIT 1 FOR UPDATE
+        """.format(', '.join(['%s'] * len(referenzen))), tuple(sorted(referenzen)))
+        if belegt:
+            frappe.throw("Der gewählte Termin wurde in der Zwischenzeit leider bereits gebucht.")
+
+    berater_in = None
+    orte = {}
+    for referenz in referenzen:
+        slot = slots[referenz] if sperren else frappe.db.get_value(
+            "APB Zuweisung", referenz, ['beratungsperson', 'art_ort'], as_dict=True)
         if not slot:
             frappe.throw("Ein gewählter Termin existiert nicht mehr. Bitte wählen Sie die Termine erneut aus.")
         if not slot.beratungsperson or not slot.art_ort:
@@ -1397,15 +1425,15 @@ def get_berater_in_und_orte_aus_slots(termin_block_data):
         if berater_in and berater_in != slot.beratungsperson:
             frappe.throw("Die gewählten Termine gehören zu unterschiedlichen Berater*innen ({0} / {1}). Bitte nur Termine einer Person wählen.".format(berater_in, slot.beratungsperson))
         berater_in = slot.beratungsperson
-        orte[termin['referenz']] = slot.art_ort
+        orte[referenz] = slot.art_ort
     return berater_in, orte
 
 def check_doppelbuchung(abp_zuweisung):
     return frappe.db.sql("""
         SELECT COUNT(`name`) AS `qty`
         FROM `tabBeratung Termin`
-        WHERE `abp_referenz` = '{abp_zuweisung}'
-    """.format(abp_zuweisung=abp_zuweisung), as_dict=True)[0].qty
+        WHERE `abp_referenz` = %s
+    """, (abp_zuweisung,), as_dict=True)[0].qty
 
 @frappe.whitelist()
 def get_tel_for_termin(mitgliedschaft=None, faktura_kunde=None):

@@ -1520,10 +1520,22 @@ frappe.mvd.termin_quick_entry = function(config) {
                             {'fieldname': 'verfuegbarkeiten_html', 'fieldtype': 'HTML', 'label': '', 'options': verfuegbarkeiten_html}
                         ],
                         'primary_action': function(values) {
+                            if (d.termin_wird_erstellt) {
+                                return;
+                            }
                             if (d.selected_termine.length < 1) {
                                 frappe.msgprint("Bitte wählen Sie mindestens einen Termin aus.");
                                 return;
                             }
+                            
+                            d.termin_wird_erstellt = true;
+                            d.get_primary_btn().prop('disabled', true);
+                            var buchung_gestartet = false;
+                            var buchung_erfolgreich = false;
+                            var erstellen_freigeben = function() {
+                                d.termin_wird_erstellt = false;
+                                d.get_primary_btn().prop('disabled', false);
+                            };
                             // Die beim Auswählen angezeigte Person für den Abgleich festhalten
                             var berater_in = d.selected_beratungsperson;
                             frappe.call({
@@ -1532,7 +1544,6 @@ frappe.mvd.termin_quick_entry = function(config) {
                                     'abp_zuweisungen': d.selected_termine.join('-')
                                 },
                                 callback: function(r) {
-                                    console.log(r.message)
                                     if (r.message && r.message.length > 0) {
                                         var termin_block_data = r.message;
                                         if (termin_block_data.some(function(termin) {
@@ -1557,7 +1568,8 @@ frappe.mvd.termin_quick_entry = function(config) {
                                         if (values.neue_beratung != 1) {
                                             kwargs['beratung'] = values.beratung;
                                         }
-                                        
+
+                                        buchung_gestartet = true;
                                         frappe.call({
                                             method: "mvd.mvd.doctype.beratung.beratung.create_neue_beratung",
                                             args: kwargs,
@@ -1566,6 +1578,7 @@ frappe.mvd.termin_quick_entry = function(config) {
                                             callback: function(r)
                                             {
                                                 if (r.message) {
+                                                    buchung_erfolgreich = true;
                                                     d.hide();
                                                     // Maildaten nur in diesem Tab und für die gebuchte Beratung übergeben.
                                                     sessionStorage.setItem("mvd_termin_mail:" + r.message, JSON.stringify({
@@ -1582,10 +1595,20 @@ frappe.mvd.termin_quick_entry = function(config) {
                                                         frappe.set_route("Form", "Beratung", r.message);
                                                     }
                                                 }
+                                            },
+                                            always: function() {
+                                                if (!buchung_erfolgreich) {
+                                                    erstellen_freigeben();
+                                                }
                                             }
                                         });
                                     } else {
                                         frappe.msgprint("Ups, da ist etwas schief gelaufen.");
+                                    }
+                                },
+                                always: function() {
+                                    if (!buchung_gestartet) {
+                                        erstellen_freigeben();
                                     }
                                 }
                             });
