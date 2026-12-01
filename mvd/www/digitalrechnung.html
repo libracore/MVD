@@ -141,7 +141,14 @@
                                         <h1 class="e-h1 form-title">Digitalrechnung</h1>
                                     </div>-->
                                     <!-- Hinweis Beratungsformular und Adressänderungen -->
-                                    {% if hash_check == 'bestätigung' %}
+                                    {% if hash_check in ('bestätigung', 'show opt out') and sektion_id == 'MVZH' %}
+                                    <!-- MVZH: eigener Text ohne Titel (#2293) -->
+                                    <div class="text-image text-image-mv rich-text  no-img">
+                                        <p>{{ _("Ab sofort senden wir Ihnen Ihre Rechnung per E-Mail an:", language) }}<br> {{ email }}</p>
+                                        <p>{{ _("Möchten Sie die Rechnung doch per Post erhalten? Klicken Sie unten auf", language) }} «{{ _("Abbrechen: Rechnung weiterhin per Post", language) }}».</p>
+                                        <p>{{ _("Haben Sie eine andere E-Mail-Adresse? Geben Sie unten Ihre korrekte E-Mail-Adresse ein und klicken Sie auf", language) }} «{{ _("E-Mail-Adresse anpassen", language) }}».</p>
+                                    </div>
+                                    {% elif hash_check == 'bestätigung' %}
                                     <div class="text-image text-image-mv rich-text  no-img">
                                         <h2>
                                            {{ _("Geschafft!", language) }}</h2>
@@ -171,9 +178,9 @@
                                         {% endif %}
                                     </div>
                                     {% endif %}
-                                    {% if hash_check == 'show opt out' %}
+                                    {% if hash_check == 'show opt out' and sektion_id != 'MVZH' %}
                                     <div class="text-image text-image-mv rich-text  no-img">
-                                        <h2>{{ _("Besten Dank für Ihre Rückmeldung", language) }}</h2> <p> {{ _("Ab 2025 senden wir Ihnen Ihre Rechnung digital zu an die E-Mail-Adresse:", language) }} <br> {{ email }} </p>
+                                        <h2>{{ _("Besten Dank für Ihre Rückmeldung", language) }}</h2> <p> {{ _("Nächstes Jahr senden wir Ihnen Ihre Rechnung digital zu an die E-Mail-Adresse:", language) }} <br> {{ email }} </p>
                                     </div>
                                     {% endif %}
                                     {% if hash_check == 'unknown_error' %}

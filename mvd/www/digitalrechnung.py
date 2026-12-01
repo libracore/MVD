@@ -39,6 +39,7 @@ def get_context(context):
                 context['opt_out'] = hash_check['opt_out']
                 context['digitalrechnung'] = hash_check['digitalrechnung']
                 context['sektion_web'] = sektion_web(hash_check['sektion_id'])
+                context['sektion_id'] = hash_check['sektion_id']
                 context['language'] = hash_check['language'] or 'de'
             elif hash_check['stage'] == 'no_mail':
                 context['hash_check'] =  'add mail'
@@ -47,6 +48,7 @@ def get_context(context):
                 context['opt_out'] = hash_check['opt_out']
                 context['digitalrechnung'] = hash_check['digitalrechnung']
                 context['sektion_web'] = sektion_web(hash_check['sektion_id'])
+                context['sektion_id'] = hash_check['sektion_id']
                 context['language'] = hash_check['language'] or 'de'
             elif hash_check['stage'] == 'opt_out':
                 context['hash_check'] =  'show opt out'
@@ -55,6 +57,7 @@ def get_context(context):
                 context['opt_out'] = hash_check['opt_out']
                 context['digitalrechnung'] = hash_check['digitalrechnung']
                 context['sektion_web'] = sektion_web(hash_check['sektion_id'])
+                context['sektion_id'] = hash_check['sektion_id']
                 context['language'] = hash_check['language'] or 'de'
             elif hash_check['stage'] == 'opt_out_reload':
                 context['hash_check'] =  'show opt out bestätigung'
@@ -63,6 +66,7 @@ def get_context(context):
                 context['opt_out'] = hash_check['opt_out']
                 context['digitalrechnung'] = hash_check['digitalrechnung']
                 context['sektion_web'] = sektion_web(hash_check['sektion_id'])
+                context['sektion_id'] = hash_check['sektion_id']
                 context['language'] = hash_check['language'] or 'de'
             else:
                 context['hash_check'] = "unknown_error"
