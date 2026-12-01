@@ -903,7 +903,7 @@ function todesfall_offene_rechnungen_html(offene_rechnungen) {
     var zeilen = offene_rechnungen.map(function(rg) {
         var art = rg.ist_mitgliedschaftsrechnung ? 'Mitgliedschaft' : 'Sonstige';
         var hinweis = rg.teilbezahlt ? '<br><small class="text-muted">teilweise bezahlt – wird nicht abgebrochen</small>' : '';
-        return '<tr><td><a href="/desk#Form/sales-invoice/' + encodeURIComponent(rg.name) + '" target="_blank">' + frappe.utils.escape_html(rg.name) + '</a>' + hinweis + '</td>'
+        return '<tr><td><a href="/desk#Form/Sales%20Invoice/' + encodeURIComponent(rg.name) + '" target="_blank">' + frappe.utils.escape_html(rg.name) + '</a>' + hinweis + '</td>'
             + '<td>' + art + '</td>'
             + '<td>' + (rg.jahr || '') + '</td>'
             + '<td class="text-right">' + format_currency(rg.offen, 'CHF') + '</td></tr>';

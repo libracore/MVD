@@ -245,6 +245,7 @@ def _offene_rechnungen_todesfall(mitgliedschaft):
         Fakultative Rechnungen (HV, Spenden) werden bewusst nicht abgebrochen.
         Teilweise bezahlte Ausgangsrechnungen werden markiert: sie sind mit einer Zahlung verknüpft und
         können nicht einfach abgebrochen werden.
+        Rundungsdifferenzen gelten nicht als Teilzahlung, massgebend ist der gebuchte Rechnungsbetrag.
     '''
     return frappe.db.sql("""SELECT
                                 `name`,
@@ -252,7 +253,7 @@ def _offene_rechnungen_todesfall(mitgliedschaft):
                                 `ist_mitgliedschaftsrechnung`,
                                 `grand_total` AS `betrag`,
                                 `outstanding_amount` AS `offen`,
-                                IF(`outstanding_amount` < `grand_total`, 1, 0) AS `teilbezahlt`
+                                IF(`outstanding_amount` < IF(`rounding_adjustment` AND `rounded_total`, `rounded_total`, `grand_total`), 1, 0) AS `teilbezahlt`
                             FROM `tabSales Invoice`
                             WHERE `mv_mitgliedschaft` = %s
                             AND `docstatus` = 1
