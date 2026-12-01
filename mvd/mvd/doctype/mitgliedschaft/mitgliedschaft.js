@@ -887,11 +887,46 @@ function kuendigung_rueckzug(frm) {
 
 function todesfall(frm) {
     if (frappe.user.has_role("MV_MA")) {
-        frappe.prompt([
-            {'fieldname': 'verstorben_am', 'fieldtype': 'Date', 'label': 'Verstorben am (oder Meldung)', 'reqd': 1, 'default': frappe.datetime.get_today()},
-            {'fieldname': 'datum', 'fieldtype': 'Date', 'label': 'Todesfallbedingte inaktivierung erfolgt per', 'reqd': 1, 'default': frappe.datetime.get_today()},
-            {'fieldname': 'todesfall_uebernahme', 'fieldtype': 'Data', 'label': 'Übernommen durch'}
-        ],
+        frappe.call({
+            method: "mvd.mvd.doctype.mitgliedschaft.finance_utils.get_offene_rechnungen_todesfall",
+            args: {'mitgliedschaft': frm.doc.name},
+            callback: function(r) {
+                todesfall_dialog(frm, r.message || []);
+            }
+        });
+    } else {
+        frappe.msgprint("Sie haben keine Berechtigung zur Ausführung dieser Aktion.");
+    }
+}
+
+function todesfall_offene_rechnungen_html(offene_rechnungen) {
+    var zeilen = offene_rechnungen.map(function(rg) {
+        var art = rg.ist_mitgliedschaftsrechnung ? 'Mitgliedschaft' : 'Sonstige';
+        var hinweis = rg.teilbezahlt ? '<br><small class="text-muted">teilweise bezahlt – wird nicht abgebrochen</small>' : '';
+        return '<tr><td><a href="/desk#Form/sales-invoice/' + encodeURIComponent(rg.name) + '" target="_blank">' + frappe.utils.escape_html(rg.name) + '</a>' + hinweis + '</td>'
+            + '<td>' + art + '</td>'
+            + '<td>' + (rg.jahr || '') + '</td>'
+            + '<td class="text-right">' + format_currency(rg.offen, 'CHF') + '</td></tr>';
+    });
+    return '<table class="table table-bordered table-condensed" style="margin-bottom: 0;">'
+        + '<thead><tr><th>Rechnung</th><th>Art</th><th>Jahr</th><th class="text-right">Offen</th></tr></thead>'
+        + '<tbody>' + zeilen.join('') + '</tbody></table>'
+        + '<p class="text-muted small" style="margin-top: 6px;">Fakultative Rechnungen (z.B. Haftpflicht, Spenden) werden nicht abgebrochen.</p>';
+}
+
+function todesfall_dialog(frm, offene_rechnungen) {
+    var ohne_uebernahme = 'eval:!doc.todesfall_uebernahme';
+    var fields = [
+        {'fieldname': 'verstorben_am', 'fieldtype': 'Date', 'label': 'Verstorben am (oder Meldung)', 'reqd': 1, 'default': frappe.datetime.get_today()},
+        {'fieldname': 'datum', 'fieldtype': 'Date', 'label': 'Todesfallbedingte inaktivierung erfolgt per', 'reqd': 1, 'default': frappe.datetime.get_today()},
+        {'fieldname': 'todesfall_uebernahme', 'fieldtype': 'Data', 'label': 'Übernommen durch'}
+    ];
+    if (offene_rechnungen.length > 0) {
+        fields.push({'fieldname': 'sb_rechnungen', 'fieldtype': 'Section Break', 'label': 'Offene Ausgangsrechnungen', 'depends_on': ohne_uebernahme});
+        fields.push({'fieldname': 'offene_rechnungen_html', 'fieldtype': 'HTML', 'options': todesfall_offene_rechnungen_html(offene_rechnungen), 'depends_on': ohne_uebernahme});
+        fields.push({'fieldname': 'rechnungen_abbrechen', 'fieldtype': 'Select', 'label': 'Sollen alle offenen Ausgangsrechnungen automatisch abgebrochen werden?', 'options': ['Ja', 'Nein'], 'default': 'Ja', 'depends_on': ohne_uebernahme});
+    }
+    frappe.prompt(fields,
         function(values){
             cur_frm.set_value("austritt", values.datum);
             cur_frm.set_value("verstorben_am", values.verstorben_am);
@@ -911,15 +946,33 @@ function todesfall(frm) {
             }
             cur_frm.save().then(function(){
                 cur_frm.timeline.insert_comment("Todesfall erfasst.");
-                frappe.msgprint("Der Todesfall sowie der damit verbundene Austritt wurde per " + frappe.datetime.obj_to_user(values.datum) + " erfasst.");
+                var meldung = "Der Todesfall sowie der damit verbundene Austritt wurde per " + frappe.datetime.obj_to_user(values.datum) + " erfasst.";
+                if (offene_rechnungen.length > 0 && !values.todesfall_uebernahme && values.rechnungen_abbrechen == 'Ja') {
+                    frappe.call({
+                        method: "mvd.mvd.doctype.mitgliedschaft.finance_utils.todesfall_rechnungen_abbrechen",
+                        args: {'mitgliedschaft': cur_frm.doc.name},
+                        freeze: true,
+                        freeze_message: 'Offene Rechnungen werden abgebrochen...',
+                        callback: function(r) {
+                            var res = r.message || {'abgebrochen': [], 'nicht_abgebrochen': []};
+                            if (res.abgebrochen.length > 0) {
+                                meldung += "<br><br>Abgebrochene Rechnungen: " + res.abgebrochen.map(frappe.utils.escape_html).join(', ');
+                            }
+                            if (res.nicht_abgebrochen.length > 0) {
+                                meldung += "<br><br><b>Nicht abgebrochen (bitte manuell prüfen):</b><br>" + res.nicht_abgebrochen.map(frappe.utils.escape_html).join('<br>');
+                            }
+                            frappe.msgprint(meldung, 'Todesfall');
+                            cur_frm.reload_doc();
+                        }
+                    });
+                } else {
+                    frappe.msgprint(meldung, 'Todesfall');
+                }
             });
         },
         'Todesfall',
         'Erfassen'
-        )
-    } else {
-        frappe.msgprint("Sie haben keine Berechtigung zur Ausführung dieser Aktion.");
-    }
+    );
 }
 
 function ausschluss(frm) {
