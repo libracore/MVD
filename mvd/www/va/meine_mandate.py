@@ -18,15 +18,23 @@ def get_context(context):
     
     return context
 
+def get_anzahl_rsvmitglieder(rsv_mandat):
+    # Alle RSV-Mitglieder des Mandats ausser «Gelöscht» (gleich wie die Liste in der Detailansicht)
+    return frappe.db.sql(
+        """
+            SELECT COUNT(`name`)
+            FROM `tabRSVMitglied`
+            WHERE `rsvmandat` = %s
+            AND IFNULL(`status`, '') != 'Gelöscht'
+        """,
+        (rsv_mandat,)
+    )[0][0]
+
 def get_cards():
     def get_card(details):
-        qty = 0
-        if details.typ == 'KGM':
-            qty = frappe.db.count('RSVMitglied', filters = dict(rsvmandat=details.name, status='Vergeben'))
-        if details.typ == 'EM':
-            qty = 1
-        
-        if qty < 1: return False
+        # Jedes der VA zugeteilte Mandat wird angezeigt, unabhängig vom Typ (EM/KGM/GGM)
+        # und vom Status der RSV-Mitglieder (#2292)
+        qty = get_anzahl_rsvmitglieder(details.name)
 
         card_template = """
             <article class="case-card" {style} data-mandat="{mandat}" data-mandattyp="{typ}" data-closestatus="{close_status}" onclick="show_detail_card('{mandat}')">
@@ -109,10 +117,11 @@ def get_cards():
                     SELECT
                         m.*
                     FROM `tabRSVMitglied` m
-                    WHERE m.rsvmandat = '{0}'
+                    WHERE m.rsvmandat = %s
                     AND IFNULL(m.`status`, '') != 'Gelöscht'
                     GROUP BY m.name
-                """.format(mandat.name),
+                """,
+                (mandat.name,),
                 as_dict=True
             )
 
@@ -144,10 +153,7 @@ def get_cards():
             
             return return_data
         
-        if mandat.typ == 'KGM':
-            qty = frappe.db.count('RSVMitglied', filters = dict(rsvmandat=mandat.name, status='Geprüft'))
-        if mandat.typ == 'EM':
-            qty = 1
+        qty = get_anzahl_rsvmitglieder(mandat.name)
 
         rsv_mandat_close_btn = ''
         if cint(mandat.get("close_status")) != 1:
@@ -239,6 +245,10 @@ def get_cards():
 
         return detail_card_template
     va_user = get_va_from_user(frappe.session.user)
+    if not va_user:
+        # Login ist keiner VA zugeordnet: nichts anzeigen (sonst würde nach anwalt = '' gesucht)
+        return [], []
+
     mandate = frappe.db.sql(
         """
             SELECT
@@ -258,7 +268,7 @@ def get_cards():
             FROM `tabRSVMandat` m
             LEFT JOIN `tabRSV Thema MultiTable` t
                 ON t.`parent` = m.`name`
-            WHERE m.`anwalt` = '{user}'
+            WHERE m.`anwalt` = %(user)s
             GROUP BY
                 m.`name`,
                 m.`bezeichnung`,
@@ -274,7 +284,8 @@ def get_cards():
             ORDER BY
                 m.`publikation_per` ASC,
                 m.`typ` ASC
-        """.format(user=va_user),
+        """,
+        {"user": va_user},
         as_dict=True
     )
     
@@ -293,11 +304,9 @@ def get_cards():
 
     # Verarbeiten der Mandat-Objekte
     for mandat in mandate:
-        card = get_card(mandat)
-        if card:
-            cards.append(card)
-            mandat_sprachen = get_rsv_mandat_languages(mandat.name)
-            detail_cards.append(get_detail_card(mandat, mandat_sprachen))
+        cards.append(get_card(mandat))
+        mandat_sprachen = get_rsv_mandat_languages(mandat.name)
+        detail_cards.append(get_detail_card(mandat, mandat_sprachen))
     
     return cards, detail_cards
 
