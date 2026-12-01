@@ -7,6 +7,8 @@ import frappe
 from frappe import _
 from bs4 import BeautifulSoup
 import six
+import random
+import time
 from frappe.utils.data import add_days, today, getdate
 from mvd.mvd.doctype.camt_import.helpers import *
 from frappe.utils import cint
@@ -351,21 +353,52 @@ def get_zahlungen_zum_matchen(camt_import, nur_erster=False):
         query += ' LIMIT 1'
     return frappe.db.sql(query, (camt_import,), as_dict=True)
 
-@mit_protokoll
 def zahlungen_matchen(camt_import):
-    camt_import_doc = frappe.get_doc("CAMT Import", camt_import)
     preload_qrr_sinvs()
     payment_entries = get_zahlungen_zum_matchen(camt_import)
-    commit_counter = 1
     double_payment_control = {}
     matching_abweichungen = []
     melde_fortschritt(camt_import, 'Matchen', 0, len(payment_entries))
 
+    # Jeder 100er-Block inkl. dem Rücksetzprotokoll ist eine in sich vollständig wiederholbare Transaktion.
+    # Bei einem Deadlock-Fehler wird der gesammte 100er-Block komplett zurückgerollt
+    # und bis zu 3 mal versucht zu wiederholen, bevor der CAMT-Import als Fehlgeschlagen markiert wird.
+    # Siehe auch #2287
+    for start in range(0, max(1, len(payment_entries)), 100):
+        block = payment_entries[start:start + 100]
+        for versuch in range(4):
+            kontrollstand = dict(double_payment_control)
+            abweichungen = list(matching_abweichungen)
+            try:
+                _zahlungen_matchen_block(camt_import, block, kontrollstand, abweichungen,
+                    start, len(payment_entries))
+                frappe.db.commit()
+            except Exception as err:
+                frappe.db.rollback()
+                if not _ist_deadlock(err) or versuch == 3:
+                    raise
+                melde_fortschritt(camt_import, 'Matchen', start, len(payment_entries), 'Datenbanksperre: Wiederhole Zahlungsblock (Versuch {0}/3).'.format(versuch + 1))
+                time.sleep(versuch + 1 + random.uniform(0, 0.5))
+            else:
+                double_payment_control = kontrollstand
+                matching_abweichungen = abweichungen
+                break
+
+    melde_fortschritt(camt_import, 'Matchen', len(payment_entries), len(payment_entries), 'Schliesse Rücksetzprotokoll ab.')
+    return matching_abweichungen
+
+def _ist_deadlock(err):
+    return isinstance(err, (frappe.db.InternalError, frappe.db.OperationalError)) and frappe.db.is_deadlocked(err)
+
+@mit_protokoll
+def _zahlungen_matchen_block(camt_import, payment_entries, double_payment_control,
+        matching_abweichungen, start, total):
+    camt_import_doc = frappe.get_doc("CAMT Import", camt_import)
     for index, payment_entry in enumerate(payment_entries):
         transaction_reference = payment_entry.remarks.split(", ")[0].replace("QRR: ", "")
         received_amount = payment_entry.received_amount
         if len(transaction_reference) > 26:
-            sinv_lookup_data = sinv_lookup(transaction_reference, received_amount, QRR_SINVS, camt_import=camt_import_doc)
+            sinv_lookup_data = sinv_lookup(transaction_reference, received_amount, QRR_SINVS, camt_import=camt_import_doc, commit=False)
             if sinv_lookup_data and sinv_lookup_data.get('matching_abweichungen'):
                 eintrag = dict(sinv_lookup_data)
                 eintrag['payment_entry'] = payment_entry.name
@@ -384,19 +417,9 @@ def zahlungen_matchen(camt_import):
                     pe.camt_status = 'Zugewiesen'
                     pe.save(ignore_permissions=True)
                 
-        if commit_counter == 100:
-            frappe.db.set_value('CAMT Import', camt_import, 'matching_abweichungen', json.dumps(matching_abweichungen, ensure_ascii=False))
-            frappe.db.commit()
-            commit_counter = 1
-        else:
-            commit_counter += 1
-        melde_fortschritt(camt_import, 'Matchen', index + 1, len(payment_entries))
+        melde_fortschritt(camt_import, 'Matchen', start + index + 1, total)
     
     frappe.db.set_value('CAMT Import', camt_import, 'matching_abweichungen', json.dumps(matching_abweichungen, ensure_ascii=False))
-    melde_fortschritt(camt_import, 'Matchen', len(payment_entries), len(payment_entries), 'Schliesse Rücksetzprotokoll ab.')
-    frappe.db.commit()
-
-    return matching_abweichungen
 
 def get_rechnungs_matches_zum_verbuchen(camt_import, nur_erster=False):
     """Ungebuchte Rechnungstreffer mit Referenz für Buchungslauf und Button."""
@@ -491,7 +514,9 @@ def suche_mitgliedschaft_aus_pe(payment_entry, mitglied_only=False):
                                     'mitgliedschaft': entry.mitgliedschaft,
                                     'quelle': 'IBAN'
                                 })
-    except:
+    except Exception as err:
+        if _ist_deadlock(err):
+            raise
         pass
     
     # suche alte Rechnungen anhand QRR-Referenz

@@ -215,7 +215,7 @@ def get_matching_abweichung(rechnung, camt_import):
 
     return None
 
-def sinv_lookup(qrr_ref, betrag, QRR_SINVS, camt_import=None):
+def sinv_lookup(qrr_ref, betrag, QRR_SINVS, camt_import=None, commit=True):
     """
     Diese Funktion sucht nach gebuchten Sales Invoices anhand der QRR-Referenznummer aus der CAMT-Zahlung
     
@@ -239,9 +239,9 @@ def sinv_lookup(qrr_ref, betrag, QRR_SINVS, camt_import=None):
         return get_matching_abweichung(rechnung, camt_import) or rechnung
     else:
         # sinv nicht gefunden, starte suche nach Fakultativer Rechnung
-        return fak_lookup(qrr_ref, betrag, camt_import=camt_import)
+        return fak_lookup(qrr_ref, betrag, camt_import=camt_import, commit=commit)
 
-def fak_lookup(qrr_ref, betrag, camt_import=None):
+def fak_lookup(qrr_ref, betrag, camt_import=None, commit=True):
     """
     Diese Funktion sucht nach gebuchten Fakultativen Rechnungen anhand der QRR-Referenznummer aus der CAMT-Zahlung
     """
@@ -259,7 +259,7 @@ def fak_lookup(qrr_ref, betrag, camt_import=None):
         else:
             # unique match -> umwandlung Fakultative Rechnung in Sales Invoice
             from mvd.mvd.doctype.camt_import.utils import create_unpaid_sinv
-            return create_unpaid_sinv(faks[0].name, betrag, camt_import=camt_import)
+            return create_unpaid_sinv(faks[0].name, betrag, camt_import=camt_import, commit=commit)
     else:
         # FK nicht gefunden -> erzeuge unzugewiesene Zahlung
         return False
