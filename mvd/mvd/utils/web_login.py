@@ -7,7 +7,8 @@ import frappe
 from email.utils import parseaddr
 
 
-WEB_LOGIN_SUFFIX = '@web.account'
+WEB_LOGIN_SUFFIX = '@webaccount.local'
+PREVIOUS_WEB_LOGIN_SUFFIX = '@web.account'
 LEGACY_WEB_LOGIN_SUFFIX = '@login.ch'
 
 
@@ -23,7 +24,7 @@ def get_web_login_member_number(user):
 
 def is_web_login_user(user):
     email = parseaddr(user or '')[1].lower()
-    return email.endswith((WEB_LOGIN_SUFFIX, LEGACY_WEB_LOGIN_SUFFIX))
+    return email.endswith((WEB_LOGIN_SUFFIX, PREVIOUS_WEB_LOGIN_SUFFIX, LEGACY_WEB_LOGIN_SUFFIX))
 
 
 def validate_reset_password(doc, method=None):

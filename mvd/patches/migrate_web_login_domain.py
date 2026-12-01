@@ -7,7 +7,10 @@ from __future__ import unicode_literals
 import frappe
 from frappe.utils import cint, validate_email_address
 from tqdm import tqdm
-from mvd.mvd.utils.web_login import LEGACY_WEB_LOGIN_SUFFIX, WEB_LOGIN_SUFFIX, get_web_login_user
+
+# Keep this already registered migration independent of the current login domain.
+LEGACY_WEB_LOGIN_SUFFIX = '@login.ch'
+WEB_LOGIN_SUFFIX = '@web.account'
 
 
 def quote(value):
@@ -26,7 +29,7 @@ def execute(dry_run=False):
     """
     users = frappe.get_all('User', filters={'name': ['like', '%' + LEGACY_WEB_LOGIN_SUFFIX]},
         fields=['name'], order_by='name')
-    renames = [(row.name, get_web_login_user(row.name[:-len(LEGACY_WEB_LOGIN_SUFFIX)])) for row in users]
+    renames = [(row.name, (row.name[:-len(LEGACY_WEB_LOGIN_SUFFIX)] + WEB_LOGIN_SUFFIX).lower()) for row in users]
     result = {'renames': renames, 'conflicts': []}
     if not renames:
         return result
