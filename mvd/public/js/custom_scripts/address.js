@@ -11,6 +11,8 @@ frappe.ui.form.on('Address', {
     },
     validate: function(frm) {
         copy_to_address_line1(frm);
+        // Die Standard-Adressvorlage verwendet das ausgeblendete Feld pincode, sicherstellen dass diese synchron sind
+        return frm.set_value("pincode", frm.doc.plz || "");
     }
 });
 
