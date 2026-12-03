@@ -66,6 +66,7 @@ class RSVMitglied(Document):
             self.fetch_rsv_mandat_themen()
         
         self.fetch_document_table()
+        self.sync_dokumente_mit_anhaengen()
 
         if self.status == 'Geprüft':
             self.datum_pruefung = today()
@@ -90,6 +91,7 @@ class RSVMitglied(Document):
         self.save()
     
     def on_update(self):
+        self.delete_removed_attachments()
         handle_rsvmitglied_folder(self)
         if self.rsvmandat:
             args = {
@@ -146,6 +148,66 @@ class RSVMitglied(Document):
                     #             if "Schadenanzeige" in attachment.file_name and "{0}".format(self.name) in attachment.file_name:
                     #                 doc_row.file_upload = attachment.file_url
     
+    def get_own_attachments(self):
+        """Anhänge dieses RSVMitglieds ohne die generierten ZIP-Files."""
+        if self.is_new():
+            return []
+        files = frappe.get_all("File",
+            filters={"attached_to_doctype": "RSVMitglied", "attached_to_name": self.name, "is_folder": 0},
+            fields=["name", "file_name", "file_url"], order_by="creation asc")
+        return [f for f in files if f.file_url and not self.is_rsv_zip(f)]
+
+    def is_rsv_zip(self, file):
+        if file.file_url in (self.zip_file, self.zip_file_verschluesselt):
+            return True
+        file_name = file.file_name or ""
+        return file_name.endswith(".zip") and file_name.startswith(("Dokumente_", "Anlagen_"))
+
+    def sync_dokumente_mit_anhaengen(self):
+        """
+        Hält die Tabelle 'dokumente' und die Anhänge synchron:
+        - Datei aus Zeile entfernt/ersetzt oder Zeile gelöscht -> eigener Anhang
+          wird in on_update gelöscht
+        - Anhang ohne Zeile (z.B. via Seitenleiste) -> neue Zeile 'Weiteres Dokument'
+        - Zeile verweist auf nicht (mehr) existierende Datei -> Hinweis
+        Der Abgleich passiert beim Speichern, weil Frappe v12 bei Uploads aus einer
+        Tabellenzeile kein attached_to_field mitgibt.
+        """
+        own_urls = set(f.file_url for f in self.get_own_attachments())
+        current_urls = set(row.file_upload for row in self.dokumente if row.file_upload)
+
+        old_doc = self.get_doc_before_save()
+        removed_urls = set()
+        if old_doc:
+            old_urls = set(row.file_upload for row in old_doc.dokumente if row.file_upload)
+            # Nur eigene Anhänge löschen, nie z.B. den Mietvertrag der Beratung
+            removed_urls = (old_urls - current_urls) & own_urls
+        self.flags.rsv_files_to_delete = list(removed_urls)
+
+        for file_url in sorted(own_urls - current_urls - removed_urls):
+            self.append("dokumente", {"dokument": "Weiteres Dokument", "file_upload": file_url})
+
+        broken = []
+        for row in self.dokumente:
+            if row.file_upload and not frappe.db.exists("File", {"file_url": row.file_upload}):
+                broken.append("Zeile {0} «{1}»".format(row.idx, escape(row.dokument or "")))
+        if broken:
+            frappe.msgprint(
+                "Die verlinkte Datei existiert nicht mehr:<ul>{0}</ul>"
+                "Bitte die Datei in der jeweiligen Zeile neu hochladen bzw. korrekt verlinken.".format(
+                    "".join("<li>{0}</li>".format(b) for b in broken)),
+                title="Dokumente prüfen", indicator="orange")
+
+    def delete_removed_attachments(self):
+        for file_url in self.flags.rsv_files_to_delete or []:
+            for f in frappe.get_all("File", filters={"attached_to_doctype": "RSVMitglied",
+                    "attached_to_name": self.name, "file_url": file_url}, fields=["name"]):
+                try:
+                    frappe.delete_doc("File", f.name, ignore_permissions=True)
+                except Exception:
+                    frappe.log_error(frappe.get_traceback(), "RSVMitglied: Anhang löschen")
+        self.flags.rsv_files_to_delete = []
+
     def get_mietvertrag_pfad(self):
         mietvertrag_pfad = frappe.db.sql(
             """
@@ -326,6 +388,43 @@ def get_rsv_file_content(file_url, rsvmitglied):
         return None, None, "Die Datei wurde auf dem Server nicht gefunden"
     with open(file_path, 'rb') as content:
         return os.path.basename(file_path), content.read(), None
+
+
+def sync_dokumente_nach_anhang_geloescht(file, event):
+    """
+    File.after_delete: Anhang eines RSVMitglieds wurde gelöscht (z.B. Seitenleiste).
+    Zeilen 'Weiteres Dokument' werden entfernt, benötigte Dokumente bleiben als
+    leere Zeile bestehen. Direkt per SQL, um on_update (Ordner, Enqueue) nicht auszulösen.
+    """
+    if file.attached_to_doctype != "RSVMitglied" or not file.attached_to_name or not file.file_url:
+        return
+    rows = frappe.db.sql("""
+        SELECT `name`, `dokument` FROM `tabRSV Mandat Dokumente`
+        WHERE `parenttype` = 'RSVMitglied' AND `parentfield` = 'dokumente'
+        AND `parent` = %s AND `file_upload` = %s
+    """, (file.attached_to_name, file.file_url), as_dict=True)
+    if not rows:
+        return
+    for row in rows:
+        if row.dokument == "Weiteres Dokument":
+            frappe.db.sql("DELETE FROM `tabRSV Mandat Dokumente` WHERE `name` = %s", row.name)
+        else:
+            frappe.db.sql("""
+                UPDATE `tabRSV Mandat Dokumente`
+                SET `file_upload` = NULL, `formal_gepr` = 0, `inhalt_gepr` = 0
+                WHERE `name` = %s
+            """, row.name)
+    # Reihenfolge (idx) nach dem Löschen lückenlos halten
+    for idx, row in enumerate(frappe.db.sql("""
+            SELECT `name` FROM `tabRSV Mandat Dokumente`
+            WHERE `parenttype` = 'RSVMitglied' AND `parentfield` = 'dokumente' AND `parent` = %s
+            ORDER BY `idx`""", file.attached_to_name, as_dict=True), 1):
+        frappe.db.sql("UPDATE `tabRSV Mandat Dokumente` SET `idx` = %s WHERE `name` = %s", (idx, row.name))
+    frappe.db.set_value("RSVMitglied", file.attached_to_name, "modified", now(), update_modified=False)
+    frappe.get_doc("RSVMitglied", file.attached_to_name).add_comment("Comment",
+        "Anhang {0} wurde gelöscht, Dokument-Zeile(n) {1} angepasst.".format(
+            escape(file.file_name or file.file_url),
+            ", ".join("«{0}»".format(escape(r.dokument or "")) for r in rows)))
 
 
 def unique_zip_name(file_name, used_names):
