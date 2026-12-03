@@ -59,26 +59,10 @@ frappe.ui.form.on('RSVMitglied', {
     },
     create_zip_file: function(frm) {
         cur_frm.save().then(() => {
-            var all_files_checked = true;
-            for (var i=0; i<cur_frm.doc.dokumente.length; i++) {
-                if (cur_frm.doc.dokumente[i].kontrolliert != 1) {
-                    all_files_checked = false;
-                }
-            }
-            if (all_files_checked) {
-                _create_zip_file(frm);
-            } else {
-                frappe.confirm(
-                    'Es wurden (noch) nicht alle Dokumente geprüft, wollen Sie das ZIP-File trotzdem erzeugen?',
-                    function(){
-                        // on yes
-                        _create_zip_file(frm);
-                    },
-                    function(){
-                        // on no
-                    }
-                )
-            }
+            confirm_dokumente_inhaltlich_geprueft(frm,
+                'Es wurden (noch) nicht alle Dokumente inhaltlich geprüft, wollen Sie das ZIP-File trotzdem erzeugen?',
+                () => _create_zip_file(frm)
+            );
         });
     },
     open_beratung: function(frm) {
@@ -148,40 +132,58 @@ frappe.ui.form.on('RSVMitglied', {
             frappe.msgprint(__('Bitte speichern Sie das Dokument zuerst, bevor Sie die E-Mail versenden.'));
             return;
         }
-        frappe.call({
-            method: 'mvd.mvd.doctype.rsvmitglied.rsvmitglied.get_coop_email_data',
-            args: {
-                "docname": frm.doc.name
-            },
-            freeze: true,
-            freeze_message: __('E-Mail-Daten werden geladen (ZIP wird erstellt)...'),
-            callback: function(r) {
-                if (!r.exc && r.message) {
-                    var mail_data = r.message;
-                    new frappe.mvd.MailComposer({
-                        doc: frm.doc,
-                        frm: frm,
-                        subject: mail_data.subject,
-                        recipients: mail_data.recipients, 
-                        cc: mail_data.cc,
-                        attach_document_print: false,
-                        txt: mail_data.content,
-                        email_template: '', 
-                        last_email: '',
-                        is_a_reply: false,
-                        sender: mail_data.sender,
-                        send_context: 'coop'
-                    });
-                    frm.reload_doc();
-                }
-            }
-        });
+        confirm_dokumente_inhaltlich_geprueft(frm,
+            'Es wurden (noch) nicht alle Dokumente inhaltlich geprüft, wollen Sie die E-Mail an die Coop trotzdem vorbereiten?',
+            () => _email_an_coop_senden(frm)
+        );
     },
     open_mitglied: function(frm) {
         const url = `/desk#Form/Mitgliedschaft/${frm.doc.mv_mitgliedschaft}`;
         window.open(url, '_blank');
     }
 });
+
+function confirm_dokumente_inhaltlich_geprueft(frm, frage, weiter) {
+    // Nur Zeilen mit Datei zählen - leere Zeilen kommen nicht ins ZIP
+    const ungeprueft = (frm.doc.dokumente || []).filter(row => row.file_upload && row.inhalt_gepr != 1);
+    if (ungeprueft.length === 0) {
+        weiter();
+        return;
+    }
+    const liste = ungeprueft.map(row => `<li>${frappe.utils.escape_html(row.dokument || '')}</li>`).join('');
+    frappe.confirm(`${frage}<br><br>Nicht inhaltlich geprüft:<ul>${liste}</ul>`, weiter);
+}
+
+function _email_an_coop_senden(frm) {
+    frappe.call({
+        method: 'mvd.mvd.doctype.rsvmitglied.rsvmitglied.get_coop_email_data',
+        args: {
+            "docname": frm.doc.name
+        },
+        freeze: true,
+        freeze_message: __('E-Mail-Daten werden geladen (ZIP wird erstellt)...'),
+        callback: function(r) {
+            if (!r.exc && r.message) {
+                var mail_data = r.message;
+                new frappe.mvd.MailComposer({
+                    doc: frm.doc,
+                    frm: frm,
+                    subject: mail_data.subject,
+                    recipients: mail_data.recipients, 
+                    cc: mail_data.cc,
+                    attach_document_print: false,
+                    txt: mail_data.content,
+                    email_template: '', 
+                    last_email: '',
+                    is_a_reply: false,
+                    sender: mail_data.sender,
+                    send_context: 'coop'
+                });
+                frm.reload_doc();
+            }
+        }
+    });
+}
 
 function _create_zip_file(frm) {
     frappe.call({
