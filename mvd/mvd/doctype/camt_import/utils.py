@@ -411,11 +411,20 @@ def _zahlungen_matchen_block(camt_import, payment_entries, double_payment_contro
                 mitgliedschaft = suche_mitgliedschaft_aus_pe(payment_entry.name, mitglied_only=True)
                 if mitgliedschaft:
                     mitgliedschaft_data = mitgliedschaft_zuweisen(mitgliedschaft=mitgliedschaft)
-                    pe = frappe.get_doc("Payment Entry", payment_entry.name)
-                    pe.mv_mitgliedschaft= mitgliedschaft_data.get("mitgliedschaft")
-                    pe.party = mitgliedschaft_data.get("customer")
-                    pe.camt_status = 'Zugewiesen'
-                    pe.save(ignore_permissions=True)
+                    if not mitgliedschaft_data.get("customer"):
+                        # Den Standardkunden der Zahlung nicht mit einem leeren Wert überschreiben.
+                        matching_abweichungen.append({
+                            'payment_entry': payment_entry.name,
+                            'reference_doctype': 'Mitgliedschaft',
+                            'reference_name': mitgliedschaft_data.get("mitgliedschaft"),
+                            'hinweis': 'Der Mitgliedschaft fehlt die Kundenverknüpfung (rg_kunde und kunde_mitglied sind leer). Bitte prüfen Sie die Mitgliedschaft und ordnen Sie die Zahlungen danach erneut zu.'
+                        })
+                    else:
+                        pe = frappe.get_doc("Payment Entry", payment_entry.name)
+                        pe.mv_mitgliedschaft= mitgliedschaft_data.get("mitgliedschaft")
+                        pe.party = mitgliedschaft_data.get("customer")
+                        pe.camt_status = 'Zugewiesen'
+                        pe.save(ignore_permissions=True)
                 
         melde_fortschritt(camt_import, 'Matchen', start + index + 1, total)
     

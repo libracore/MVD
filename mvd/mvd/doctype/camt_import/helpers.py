@@ -286,10 +286,13 @@ def get_matching_abweichungen_report(camt_import):
         if eintrag['payment_entry'] not in offene_namen:
             continue
 
-        details = '<br>'.join('{0}: Rechnung = {1}; CAMT-Import = {2}'.format(
-            escape_html(abweichung['feld']), escape_html(abweichung['rechnung'] or 'nicht hinterlegt'),
-            escape_html(abweichung['camt_import'] or 'nicht hinterlegt'))
-            for abweichung in eintrag['matching_abweichungen'])
+        if eintrag.get('hinweis'):
+            details = escape_html(eintrag['hinweis'])
+        else:
+            details = '<br>'.join('{0}: Rechnung = {1}; CAMT-Import = {2}'.format(
+                escape_html(abweichung['feld']), escape_html(abweichung['rechnung'] or 'nicht hinterlegt'),
+                escape_html(abweichung['camt_import'] or 'nicht hinterlegt'))
+                for abweichung in eintrag['matching_abweichungen'])
 
         zeilen.append('<tr><td><a href="/desk#Form/Payment Entry/{0}">{1}</a></td>'
                       '<td><a href="/desk#Form/{2}/{3}">{4}</a></td><td>{5}</td></tr>'.format(
@@ -299,9 +302,9 @@ def get_matching_abweichungen_report(camt_import):
     if not zeilen:
         return ''
     
-    return ('<h3>Beim Matching ausgelassene Zahlungen wegen Abweichungen ({0})</h3>'
-            '<table class="table table-bordered"><thead><tr><th>Zahlung</th><th>Rechnung</th>'
-            '<th>Abweichungen</th></tr></thead><tbody>{1}</tbody></table>').format(len(zeilen), ''.join(zeilen))
+    return ('<h3>Beim Matching ausgelassene Zahlungen ({0})</h3>'
+            '<table class="table table-bordered"><thead><tr><th>Zahlung</th><th>Beleg</th>'
+            '<th>Grund</th></tr></thead><tbody>{1}</tbody></table>').format(len(zeilen), ''.join(zeilen))
 
 def get_verrechnungen_report(zahlungen):
     if not zahlungen:
