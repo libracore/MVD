@@ -145,7 +145,7 @@ class Dokumentenvorlage(Document):
 
 @frappe.whitelist()
 def get_doc_fields(doctype):
-    return frappe.db.sql(
+    fields = frappe.db.sql(
         """
             SELECT `fieldname`, `label`
             FROM `tabDocField`
@@ -155,6 +155,7 @@ def get_doc_fields(doctype):
         """.format(doctype),
         as_dict=True
     )
+    return [{"fieldname": "name", "label": "ID"}] + fields
 
 def get_dmc_png(dt, dn, subject=''):
     url = 'https://data.libracore.ch/phpqrcode/api/barcode.php'
