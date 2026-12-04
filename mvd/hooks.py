@@ -212,7 +212,10 @@ doc_events = {
             "mvd.mvd.utils.hook_utils.sync_file_to_nextcloud"
         ],
         "on_trash": "mvd.mvd.utils.hook_utils.remove_file_from_nextcloud",
-        "after_delete": "mvd.mvd.doctype.beratung.beratung.sync_attachments_and_beratungs_table"
+        "after_delete": [
+            "mvd.mvd.doctype.beratung.beratung.sync_attachments_and_beratungs_table",
+            "mvd.mvd.doctype.rsvmitglied.rsvmitglied.sync_dokumente_nach_anhang_geloescht"
+        ]
     },
     "Beratung": {
         "on_update": "mvd.mvd.doctype.beratung.beratung.sync_attachments_and_beratungs_table"

@@ -19,6 +19,7 @@ import pyzipper
 import io
 import os
 import zipfile
+import requests
 from urllib.parse import quote, unquote, urlparse
 from mvd.mvd.doctype.druckvorlage.druckvorlage import get_doc_from_ctx
 from html import escape
@@ -65,6 +66,7 @@ class RSVMitglied(Document):
             self.fetch_rsv_mandat_themen()
         
         self.fetch_document_table()
+        self.sync_dokumente_mit_anhaengen()
 
         if self.status == 'Geprüft':
             self.datum_pruefung = today()
@@ -89,6 +91,7 @@ class RSVMitglied(Document):
         self.save()
     
     def on_update(self):
+        self.delete_removed_attachments()
         handle_rsvmitglied_folder(self)
         if self.rsvmandat:
             args = {
@@ -145,6 +148,66 @@ class RSVMitglied(Document):
                     #             if "Schadenanzeige" in attachment.file_name and "{0}".format(self.name) in attachment.file_name:
                     #                 doc_row.file_upload = attachment.file_url
     
+    def get_own_attachments(self):
+        """Anhänge dieses RSVMitglieds ohne die generierten ZIP-Files."""
+        if self.is_new():
+            return []
+        files = frappe.get_all("File",
+            filters={"attached_to_doctype": "RSVMitglied", "attached_to_name": self.name, "is_folder": 0},
+            fields=["name", "file_name", "file_url"], order_by="creation asc")
+        return [f for f in files if f.file_url and not self.is_rsv_zip(f)]
+
+    def is_rsv_zip(self, file):
+        if file.file_url in (self.zip_file, self.zip_file_verschluesselt):
+            return True
+        file_name = file.file_name or ""
+        return file_name.endswith(".zip") and file_name.startswith(("Dokumente_", "Anlagen_"))
+
+    def sync_dokumente_mit_anhaengen(self):
+        """
+        Hält die Tabelle 'dokumente' und die Anhänge synchron:
+        - Datei aus Zeile entfernt/ersetzt oder Zeile gelöscht -> eigener Anhang
+          wird in on_update gelöscht
+        - Anhang ohne Zeile (z.B. via Seitenleiste) -> neue Zeile 'Weiteres Dokument'
+        - Zeile verweist auf nicht (mehr) existierende Datei -> Hinweis
+        Der Abgleich passiert beim Speichern, weil Frappe v12 bei Uploads aus einer
+        Tabellenzeile kein attached_to_field mitgibt.
+        """
+        own_urls = set(f.file_url for f in self.get_own_attachments())
+        current_urls = set(row.file_upload for row in self.dokumente if row.file_upload)
+
+        old_doc = self.get_doc_before_save()
+        removed_urls = set()
+        if old_doc:
+            old_urls = set(row.file_upload for row in old_doc.dokumente if row.file_upload)
+            # Nur eigene Anhänge löschen, nie z.B. den Mietvertrag der Beratung
+            removed_urls = (old_urls - current_urls) & own_urls
+        self.flags.rsv_files_to_delete = list(removed_urls)
+
+        for file_url in sorted(own_urls - current_urls - removed_urls):
+            self.append("dokumente", {"dokument": "Weiteres Dokument", "file_upload": file_url})
+
+        broken = []
+        for row in self.dokumente:
+            if row.file_upload and not frappe.db.exists("File", {"file_url": row.file_upload}):
+                broken.append("Zeile {0} «{1}»".format(row.idx, escape(row.dokument or "")))
+        if broken:
+            frappe.msgprint(
+                "Die verlinkte Datei existiert nicht mehr:<ul>{0}</ul>"
+                "Bitte die Datei in der jeweiligen Zeile neu hochladen bzw. korrekt verlinken.".format(
+                    "".join("<li>{0}</li>".format(b) for b in broken)),
+                title="Dokumente prüfen", indicator="orange")
+
+    def delete_removed_attachments(self):
+        for file_url in self.flags.rsv_files_to_delete or []:
+            for f in frappe.get_all("File", filters={"attached_to_doctype": "RSVMitglied",
+                    "attached_to_name": self.name, "file_url": file_url}, fields=["name"]):
+                try:
+                    frappe.delete_doc("File", f.name, ignore_permissions=True)
+                except Exception:
+                    frappe.log_error(frappe.get_traceback(), "RSVMitglied: Anhang löschen")
+        self.flags.rsv_files_to_delete = []
+
     def get_mietvertrag_pfad(self):
         mietvertrag_pfad = frappe.db.sql(
             """
@@ -172,20 +235,57 @@ class RSVMitglied(Document):
         return None
     
     def create_zip(self):
-        file_urls = []
-        for dokument in self.dokumente:
-            if dokument.file_upload:
-                file_urls.append(dokument.file_upload)
-        
-        if len(file_urls) > 0:
+        # Ohne Parameter: wird vom Formular via runserverobj aufgerufen.
+        return self._create_zip_from_documents(self.collect_zip_documents())
+
+    def _create_zip_from_documents(self, documents):
+        if documents:
             file_url = create_zip_and_attach(
-                file_urls=file_urls,
+                documents=documents,
                 doctype=self.doctype,
                 docname=self.name,
                 zip_name="Dokumente_{0}.zip".format(self.name)
             )
             self.db_set("zip_file", file_url)
             return file_url
+
+    def collect_zip_documents(self):
+        """
+        Liest alle Dokumente mit Datei einmal ein (#2280). Kann eine Datei nicht
+        gelesen werden, wird kein ZIP erstellt, damit nie ein unvollständiges ZIP
+        (z.B. ohne Schadenanzeige) an die Coop geht. Zeilen ohne Datei werden
+        wie bisher übersprungen.
+        """
+        documents = []
+        used_names = set()
+        errors = []
+        for row in self.dokumente:
+            if not row.file_upload:
+                continue
+            try:
+                file_name, content, fehler = get_rsv_file_content(row.file_upload, self)
+            except Exception:
+                frappe.log_error(frappe.get_traceback(), "RSVMitglied: ZIP Creation")
+                fehler = "Die Datei konnte nicht gelesen werden"
+            if fehler:
+                frappe.log_error(
+                    "RSVMitglied: {0}\nZeile {1} ({2}): {3}\nfile_upload: {4}".format(
+                        self.name, row.idx, row.dokument, fehler, row.file_upload),
+                    "RSVMitglied: ZIP Creation"
+                )
+                errors.append("Zeile {0} «{1}»: {2}".format(
+                    row.idx, escape(row.dokument or ""), escape(fehler)))
+                continue
+            documents.append((unique_zip_name(file_name, used_names), content))
+
+        if errors:
+            frappe.throw(
+                "Folgende Dokumente konnten nicht gelesen werden:<ul>{0}</ul>"
+                "Bitte die Datei in der jeweiligen Zeile neu hochladen bzw. korrekt verlinken.".format(
+                    "".join("<li>{0}</li>".format(e) for e in errors)),
+                title="ZIP-File kann nicht erstellt werden"
+            )
+        return documents
     
     def open_beratung(self):
         beratung = frappe.db.sql(
@@ -210,35 +310,28 @@ class RSVMitglied(Document):
         verpackt sie in ein passwortgeschütztes ZIP-Archiv und generiert einen 
         unerratbaren Dateinamen.
         """
-        self.create_zip()
-
-        file_urls = []
-        for dokument in self.dokumente:
-            if dokument.file_upload:
-                file_urls.append(dokument.file_upload)
-
-        if not file_urls:
-            return None
-
-        # Passwort aus der Sektion laden
+        # Passwort aus der Sektion laden. Fehlt es, abbrechen - sonst landet ein
+        # veralteter Link aus einem früheren Lauf in der Coop-Mail (#2280).
         sektion_id = frappe.db.get_value("RSVMandat", self.rsvmandat, "sektion_id")
         zip_password = None
         if sektion_id:
-            zip_password = get_decrypted_password("Sektion", sektion_id, "mandat_zip_passwort")
+            zip_password = get_decrypted_password("Sektion", sektion_id, "mandat_zip_passwort", raise_exception=False)
         if not zip_password:
-            frappe.log_error("Kein ZIP-Passwort in der Sektion MVZH hinterlegt.", "RSVMitglied ZIP Error")
-            return None              
+            frappe.throw("Kein ZIP-Passwort in der Sektion {0} hinterlegt.".format(sektion_id or ""))
+
+        # Beide ZIPs aus denselben, einmal gelesenen Inhalten erstellen
+        documents = self.collect_zip_documents()
+        self._create_zip_from_documents(documents)
+
+        if not documents:
+            return None
 
         # ZIP-Erstellung mit AES-Verschlüsselung
         zip_buffer = io.BytesIO()
         with pyzipper.AESZipFile(zip_buffer, "w", compression=pyzipper.ZIP_DEFLATED, encryption=pyzipper.WZ_AES) as zip_file:
             zip_file.setpassword(zip_password.encode('utf-8'))
-            for file_url in file_urls:
-                try:
-                    file_name, content = get_rsv_file_content(file_url, self)
-                    zip_file.writestr(file_name, content)
-                except Exception as e:
-                    frappe.log_error("Fehler beim Zippen von {0}: {1}".format(file_url, str(e)))
+            for file_name, content in documents:
+                zip_file.writestr(file_name, content)
 
         random_hash = frappe.generate_hash(length=32)
         encrypted_filename = "Anlagen_{0}.zip".format(random_hash)
@@ -267,25 +360,82 @@ class RSVMitglied(Document):
         }
     
 def get_rsv_file_content(file_url, rsvmitglied):
-    """Lokale Dokumente und Nextcloud-Dateien für beide ZIP-Varianten lesen."""
+    """
+    Lokale Dokumente und Nextcloud-Dateien für beide ZIP-Varianten lesen.
+    Rückgabe: (file_name, content, fehler) - fehler ist None oder ein für
+    Benutzer:innen verständlicher Grund (ohne frappe.throw, damit der Aufrufer
+    alle Zeilen sammeln und gemeinsam melden kann).
+    """
     if file_url.startswith(('https://', 'http://')):
         ncs = NCSettings(rsvmitglied.get('sektion_id'))
         if not ncs.IS_ENABLED:
-            frappe.throw("Nextcloud ist für diesen RSV-Fall nicht aktiviert.")
+            return None, None, "Nextcloud ist für diese Sektion nicht aktiviert"
         parsed = urlparse(file_url)
-        origin = urlparse(ncs.BASE_ORIGIN)
+        origin = urlparse(ncs.BASE_ORIGIN or "")
         file_id = parsed.path.rstrip('/').split('/')[-1]
         if (parsed.scheme, parsed.netloc) != (origin.scheme, origin.netloc) or not file_id.isdigit():
-            frappe.throw("Ungültige Nextcloud-Datei: {0}".format(file_url))
-        remote_path = ncs.get_nextcloud_remote_path(file_id)
-        if not remote_path:
-            frappe.throw("Die Nextcloud-Datei wurde nicht gefunden: {0}".format(file_url))
-        return os.path.basename(remote_path), ncs.download_file(remote_path)
+            return None, None, "Der Link verweist nicht auf eine gültige Nextcloud-Datei"
+        try:
+            remote_path = ncs.get_nextcloud_remote_path(file_id)
+            if not remote_path:
+                return None, None, "Die Datei existiert auf der Nextcloud nicht mehr (verschoben oder gelöscht?)"
+            return os.path.basename(remote_path), ncs.download_file(remote_path), None
+        except requests.RequestException:
+            frappe.log_error(frappe.get_traceback(), "RSVMitglied: ZIP Creation")
+            return None, None, "Die Nextcloud ist nicht erreichbar, bitte später erneut versuchen"
     file_path = resolve_file_path(file_url)
     if not file_path or not os.path.isfile(file_path):
-        frappe.throw("Datei nicht gefunden: {0}".format(file_url))
+        return None, None, "Die Datei wurde auf dem Server nicht gefunden"
     with open(file_path, 'rb') as content:
-        return os.path.basename(file_path), content.read()
+        return os.path.basename(file_path), content.read(), None
+
+
+def sync_dokumente_nach_anhang_geloescht(file, event):
+    """
+    File.after_delete: Anhang eines RSVMitglieds wurde gelöscht (z.B. Seitenleiste).
+    Zeilen 'Weiteres Dokument' werden entfernt, benötigte Dokumente bleiben als
+    leere Zeile bestehen. Direkt per SQL, um on_update (Ordner, Enqueue) nicht auszulösen.
+    """
+    if file.attached_to_doctype != "RSVMitglied" or not file.attached_to_name or not file.file_url:
+        return
+    rows = frappe.db.sql("""
+        SELECT `name`, `dokument` FROM `tabRSV Mandat Dokumente`
+        WHERE `parenttype` = 'RSVMitglied' AND `parentfield` = 'dokumente'
+        AND `parent` = %s AND `file_upload` = %s
+    """, (file.attached_to_name, file.file_url), as_dict=True)
+    if not rows:
+        return
+    for row in rows:
+        if row.dokument == "Weiteres Dokument":
+            frappe.db.sql("DELETE FROM `tabRSV Mandat Dokumente` WHERE `name` = %s", row.name)
+        else:
+            frappe.db.sql("""
+                UPDATE `tabRSV Mandat Dokumente`
+                SET `file_upload` = NULL, `formal_gepr` = 0, `inhalt_gepr` = 0
+                WHERE `name` = %s
+            """, row.name)
+    # Reihenfolge (idx) nach dem Löschen lückenlos halten
+    for idx, row in enumerate(frappe.db.sql("""
+            SELECT `name` FROM `tabRSV Mandat Dokumente`
+            WHERE `parenttype` = 'RSVMitglied' AND `parentfield` = 'dokumente' AND `parent` = %s
+            ORDER BY `idx`""", file.attached_to_name, as_dict=True), 1):
+        frappe.db.sql("UPDATE `tabRSV Mandat Dokumente` SET `idx` = %s WHERE `name` = %s", (idx, row.name))
+    frappe.db.set_value("RSVMitglied", file.attached_to_name, "modified", now(), update_modified=False)
+    frappe.get_doc("RSVMitglied", file.attached_to_name).add_comment("Comment",
+        "Anhang {0} wurde gelöscht, Dokument-Zeile(n) {1} angepasst.".format(
+            escape(file.file_name or file.file_url),
+            ", ".join("«{0}»".format(escape(r.dokument or "")) for r in rows)))
+
+
+def unique_zip_name(file_name, used_names):
+    """Gleiche Dateinamen würden sich im ZIP überschreiben -> 'name (2).pdf'."""
+    base, ext = os.path.splitext(file_name)
+    candidate, n = file_name, 1
+    while candidate.lower() in used_names:
+        n += 1
+        candidate = "{0} ({1}){2}".format(base, n, ext)
+    used_names.add(candidate.lower())
+    return candidate
 
 
 def resolve_file_path(file_url):
@@ -299,22 +449,15 @@ def resolve_file_path(file_url):
         filename = file_url.replace("/files/", "", 1)
         return frappe.get_site_path("public", "files", filename)
 
-    frappe.log_error("RSVMitglied: ZIP CreationUnsupported file_url: {0}".format(file_url), "RSVMitglied: ZIP Creation")
     return None
 
 
-def create_zip_and_attach(file_urls, doctype, docname, zip_name="documents.zip"):
+def create_zip_and_attach(documents, doctype, docname, zip_name="documents.zip"):
+    """documents: Liste (file_name, content) aus RSVMitglied.collect_zip_documents."""
     zip_path = frappe.get_site_path("private", "files", zip_name)
-    rsvmitglied = frappe.get_doc(doctype, docname)
 
     with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zipf:
-        for file_url in file_urls:
-            if not file_url.startswith(('https://', 'http://')):
-                file_path = resolve_file_path(file_url)
-                if not file_path or not os.path.exists(file_path):
-                    frappe.log_error("File not found: {0}".format(file_url), "RSVMitglied: ZIP Creation")
-                    continue
-            file_name, content = get_rsv_file_content(file_url, rsvmitglied)
+        for file_name, content in documents:
             zipf.writestr(file_name, content)
 
     file_doc = frappe.get_doc({
