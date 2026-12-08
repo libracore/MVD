@@ -100,7 +100,7 @@ frappe.vbz_beratung = {
             });
         });
         $("#s11").click(function(){
-            frappe.route_options = {"kontaktperson": ['is', 'not set'], "sektion_id": sektion}
+            frappe.route_options = {"kontaktperson": ['is', 'not set'], "status": ['not in', ['Rückzug', 'Gelöscht']], "sektion_id": sektion}
             frappe.set_route("List", "Mandat", "List");
         });
 

@@ -28,7 +28,7 @@ def get_open_data():
                 'sektion_id': ['!=', 'MVDF'],
                 'name': ['in', frappe.db.sql_list("SELECT DISTINCT parent FROM `tabBeratung Termin` WHERE `von` > %s", now_datetime())]
             }, limit=100, distinct=True)),
-            's11': len(frappe.get_list('Mandat', fields='name', filters={'kontaktperson': ['is', 'not set'], 'sektion_id': ['!=', 'MVDF']}, limit=100, distinct=True)),
+            's11': len(frappe.get_list('Mandat', fields='name', filters={'kontaktperson': ['is', 'not set'], 'status': ['not in', ['Rückzug', 'Gelöscht']], 'sektion_id': ['!=', 'MVDF']}, limit=100, distinct=True)),
             'r': len(frappe.get_list('Beratung', fields='name', filters={'status': ['in', ['Open', 'In Arbeit']], 'sektion_id': ['!=', 'MVDF']}, limit=100, distinct=True)),
             'r1': len(frappe.get_list('Beratung', fields='name', filters={'status': ['in', ['Open', 'In Arbeit']], 'beratung_prio': 'Hoch', 'sektion_id': ['!=', 'MVDF']}, limit=100, distinct=True)),
             'r2': len(frappe.get_list('Beratung', fields='name', filters={'status': ['in', ['Open', 'In Arbeit']], 'beratung_prio': ['not in', ['Hoch']], 'kontaktperson': ['like','Rechtsberatung Pool%'], 'sektion_id': ['!=', 'MVDF']}, limit=100, distinct=True)),
