@@ -96,12 +96,12 @@ def delete_draft_mail(doctype_reference=None, docname=None, user=None, modified=
 
 def _delete_draft(reference, modified=None):
     condition = ' AND `modified` = %(modified)s' if modified else ''
-    frappe.db.sql('''
+    frappe.db.sql(('''
         DELETE FROM `tabEmail Drafts`
         WHERE `doctype_reference` = %(doctype_reference)s
         AND `docname` = %(docname)s
         AND `user` = %(user)s
-    ''' + condition, dict(reference, modified=modified))
+    ''' + condition).strip(), dict(reference, modified=modified))
 
 @frappe.whitelist()
 def send_mail(doctype=None, name=None, content=None, subject=None, sender=None,

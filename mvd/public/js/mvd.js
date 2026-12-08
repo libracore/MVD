@@ -368,6 +368,11 @@ frappe.mvd.MailComposer = Class.extend({
             }
         });
 
+        this.delete_draft_btn = $('<button type="button" class="btn btn-default btn-sm"></button>')
+            .text(__("Entwurf löschen"))
+            .insertBefore(this.dialog.get_primary_btn())
+            .on('click', () => this.delete_draft());
+
         ['recipients', 'cc', 'bcc'].forEach(field => {
             this.dialog.fields_dict[field].get_data = function() {
                 const data = me.dialog.fields_dict[field].get_value();
@@ -770,6 +775,32 @@ frappe.mvd.MailComposer = Class.extend({
         };
     },
 
+    delete_draft: function() {
+        if (this.sending || this.sent || this.deleting_draft) return Promise.resolve();
+        this.deleting_draft = true;
+        this.delete_draft_btn.prop('disabled', true);
+        frappe.dom.freeze('Der E-Mail-Entwurf wird gelöscht...');
+
+        var request = this.draft_reference ? this.draft_request('delete_draft_mail') : Promise.resolve();
+        return request.then(() => {
+            this.draft = null;
+            this.replace_draft = false;
+            this.reply_added = '';
+            return Promise.all([
+                this.dialog.set_value('email_template', ''),
+                this.dialog.set_value('content', '')
+            ]);
+        }).then(() => {
+            this.draft_snapshot = JSON.stringify(this.get_draft_state());
+        }).catch(() => {
+            frappe.msgprint('Der E-Mail-Entwurf konnte nicht gelöscht werden. Bitte versuchen Sie es erneut.');
+        }).then(() => {
+            this.deleting_draft = false;
+            this.delete_draft_btn.prop('disabled', false);
+            frappe.dom.unfreeze();
+        });
+    },
+
     selected_format: function() {
         return this.dialog.fields_dict.select_print_format.input.value || (this.frm && this.frm.meta.default_print_format) || "Standard";
     },
@@ -973,7 +1004,7 @@ frappe.mvd.MailComposer = Class.extend({
     },
 
     send_action: function() {
-        if (this.sending || this.sent) return;
+        if (this.sending || this.sent || this.deleting_draft) return;
         var form_values = this.get_values();
         if (!form_values) return;
         if (!form_values.recipients) {
@@ -985,7 +1016,7 @@ frappe.mvd.MailComposer = Class.extend({
         var selection = this.get_attachment_selection();
         this.sending = true;
         this.dialog.hide();
-        // Bei einem Versandfehler bleibt auch der aktuelle Draft erhalten
+        // Bei einem Versandfehler bleibt der aktuelle Draft erhalten
         this.save_as_draft(true).then(() => {
             var send = () => me.send_email(btn, form_values, selection.files, null,
                 form_values.attach_document_print ? form_values.select_print_format || '' : null);
@@ -1042,7 +1073,7 @@ frappe.mvd.MailComposer = Class.extend({
     },
 
     save_as_draft: function(force) {
-        if (!this.draft_reference || this.sent) return Promise.resolve();
+        if (!this.draft_reference || this.sent || this.deleting_draft) return Promise.resolve();
         var snapshot = JSON.stringify(this.get_draft_state());
         if (!force && !this.replace_draft && snapshot === this.draft_snapshot) return Promise.resolve(this.draft);
         return this.draft_request('save_draft_mail', {mail: snapshot}).then(draft => {
