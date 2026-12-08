@@ -4,7 +4,7 @@
 
 from __future__ import unicode_literals
 import frappe
-from frappe.utils import cint, getdate, now
+from frappe.utils import cint, flt, getdate, now
 from mvd.mvd.doctype.druckvorlage.druckvorlage import get_druckvorlagen
 from mvd.mvd.doctype.mitgliedschaft.utils import create_korrespondenz
 
@@ -20,6 +20,7 @@ from mvd.mvd.doctype.mitgliedschaft.utils import create_korrespondenz
     Das Zahlungsdatum (Mitgliedschaft sowie HV) ist:
     - Bei einer POS-Bezahlung das Buchungsdatum der SINV
     - Bei einer Bankzahlung das Buchungsdatum des PE
+    - Bei einer Mitgliedschaftsrechnung über CHF 0 das Buchungsdatum der SINV
 
     Das Beitrittsdatum (bei einem Beitritt durch Bezahlung) entspricht dem ersten Zahlungsdatum.
 """
@@ -68,6 +69,7 @@ def mitgliedschaft(mitglied_id):
                     `name`,
                     `is_pos`,
                     `posting_date`,
+                    `grand_total`,
                     `mitgliedschafts_jahr`
                 FROM `tabSales Invoice`
                 WHERE `docstatus` = 1
@@ -147,7 +149,8 @@ def mitgliedschaft(mitglied_id):
 
     mitglieddaten = get_prozess_relevante_mitglieddaten()
 
-    if cint(sinv.is_pos) == 1:
+    # 0.- Rechnungen benötigen keinen PE
+    if cint(sinv.is_pos) == 1 or flt(sinv.grand_total) == 0:
         bezahltes_mitgliedschaftsjahr = cint(sinv.mitgliedschafts_jahr)
         if bezahltes_mitgliedschaftsjahr < 1:
             bezahltes_mitgliedschaftsjahr = cint(getdate(sinv.posting_date).year)
