@@ -1633,6 +1633,10 @@ function erstelle_folgejahr_rechnung(frm, jahr) {
         },
         'callback': function(settings_response) {
             var settings = settings_response.message;
+            var dokument = 'Anmeldung mit EZ';
+            if (cur_frm.doc.status_c == 'Interessent*in') {
+                dokument = 'Interessent*Innenbrief mit EZ';
+            }
             frappe.call({
                 method: "mvd.mvd.doctype.druckvorlage.druckvorlage.get_druckvorlagen",
                 args:{
