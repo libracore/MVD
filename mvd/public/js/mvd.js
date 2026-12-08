@@ -256,7 +256,7 @@ function set_timestamps(){
 }
 
 frappe.provide('frappe.mvd.new_mail');
-frappe.mvd.new_mail = function(cur_frm, last_email='', kuendigungsmail=false, default_txt=false, default_subject=false) {
+frappe.mvd.new_mail = function(cur_frm, last_email='', kuendigungsmail=false, default_txt=false, default_subject=false, disable_draft=false) {
     var recpts;
     var default_sender;
     var subject = default_subject || __(cur_frm.meta.name) + ': ' + cur_frm.docname;
@@ -306,7 +306,8 @@ frappe.mvd.new_mail = function(cur_frm, last_email='', kuendigungsmail=false, de
         sender: default_sender,
         last_email: last_email ? last_email:'',
         is_a_reply: last_email ? true:false,
-        prefilled_salutation: prefilled_salutation
+        prefilled_salutation: prefilled_salutation,
+        disable_draft: disable_draft
     });
 }
 
@@ -320,7 +321,7 @@ frappe.mvd.MailComposer = Class.extend({
         $.extend(this, opts);
         this.doc = this.doc || (this.frm && this.frm.doc);
 
-        if (this.doc && this.doc.name && !this.doc.__islocal) {
+        if (!this.disable_draft && this.doc && this.doc.name && !this.doc.__islocal) {
             this.draft_reference = {
                 doctype_reference: this.doc.doctype,
                 docname: this.doc.name

@@ -393,7 +393,7 @@ frappe.ui.form.on('Beratung', {
                 frappe.db.get_value("Sektion", frm.doc.sektion_id, 'default_terminbestaetigung_email_template').then(function(value){
                     if (value.message.default_terminbestaetigung_email_template) {
                         frm['default_terminbestaetigung_email_template'] = value.message.default_terminbestaetigung_email_template;
-                        frappe.mvd.new_mail(frm);
+                        frappe.mvd.new_mail(frm, "", false, false, false, true);
                         frm['default_terminbestaetigung_email_template'] = false;
                     } else {
                         frappe.call({
@@ -410,9 +410,9 @@ frappe.ui.form.on('Beratung', {
                             },
                             callback: function(r) {
                                 if (r.message) {
-                                    frappe.mvd.new_mail(frm, "", false, r.message.mail_txt, r.message.subject);
+                                    frappe.mvd.new_mail(frm, "", false, r.message.mail_txt, r.message.subject, true);
                                 } else {
-                                    frappe.mvd.new_mail(frm);
+                                    frappe.mvd.new_mail(frm, "", false, false, false, true);
                                 }
                             }
                         });
