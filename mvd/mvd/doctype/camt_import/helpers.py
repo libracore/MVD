@@ -302,7 +302,7 @@ def get_matching_abweichungen_report(camt_import):
     if not zeilen:
         return ''
     
-    return ('<h3>Beim Matching ausgelassene Zahlungen ({0})</h3>'
+    return ('<h3>Bei der Verarbeitung ausgelassene Zahlungen ({0})</h3>'
             '<table class="table table-bordered"><thead><tr><th>Zahlung</th><th>Beleg</th>'
             '<th>Grund</th></tr></thead><tbody>{1}</tbody></table>').format(len(zeilen), ''.join(zeilen))
 

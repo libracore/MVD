@@ -447,6 +447,30 @@ def get_rechnungs_matches_zum_verbuchen(camt_import, nur_erster=False):
         query += ' LIMIT 1'
     return frappe.db.sql(query, (camt_import,), as_dict=True)
 
+def _erfasse_stornierten_beleg(camt_import, pe, err):
+    daten = frappe.db.get_value('CAMT Import', camt_import, 'matching_abweichungen')
+    abweichungen = json.loads(daten) if daten else []
+    abweichungen = [row for row in abweichungen
+        if not (row['payment_entry'] == pe.name and row.get('stornierter_beleg'))]
+    referenzen = [row for row in pe.references
+        if row.reference_doctype and row.reference_name
+        and frappe.db.get_value(row.reference_doctype, row.reference_name, 'docstatus') == 2]
+
+    # Auch stornierte Links ausserhalb der Rechnungsreferenzen sichtbar machen
+    for row in referenzen or [None]:
+        abweichungen.append({
+            'payment_entry': pe.name,
+            'reference_doctype': row.reference_doctype if row else 'Payment Entry',
+            'reference_name': row.reference_name if row else pe.name,
+            'stornierter_beleg': True,
+            'hinweis': 'Die Zahlung wurde nicht verbucht, weil sie auf einen stornierten Beleg verweist. '
+                'Bitte prüfen Sie die Referenzen und ordnen Sie die Zahlung einer gültigen Rechnung zu. '
+                'Details: {0}'.format(six.text_type(err))
+        })
+
+    frappe.db.set_value('CAMT Import', camt_import, 'matching_abweichungen',
+        json.dumps(abweichungen, ensure_ascii=False))
+
 @mit_protokoll
 def verbuche_matches(camt_import):
     """
@@ -459,19 +483,24 @@ def verbuche_matches(camt_import):
         pe_doc = frappe.get_doc("Payment Entry", pe.name)
         if len(pe_doc.references) > 0:
             sinv_doc = frappe.get_doc("Sales Invoice", pe_doc.references[0].reference_name)
-            if sinv_doc.ist_mitgliedschaftsrechnung:
-                camt_mitgliedschaften_update(camt_import)
-            elif sinv_doc.ist_hv_rechnung:
-                camt_hv_update(camt_import)
-            elif sinv_doc.ist_spenden_rechnung:
-                camt_spenden_update(camt_import)
-            elif sinv_doc.ist_sonstige_rechnung:
-                camt_produkte_update(camt_import)
             pe_doc.camt_status = 'Verbucht'
-            pe_doc.save(ignore_permissions=True)
-            pe_doc.submit()
-            frappe.db.commit()
-            camt_gebuchte_zahlung_update(camt_import)
+            try:
+                pe_doc.save(ignore_permissions=True)
+            except frappe.CancelledLinkError as err:
+                frappe.clear_messages()
+                _erfasse_stornierten_beleg(camt_import, pe_doc, err)
+            else:
+                pe_doc.submit()
+                if sinv_doc.ist_mitgliedschaftsrechnung:
+                    camt_mitgliedschaften_update(camt_import)
+                elif sinv_doc.ist_hv_rechnung:
+                    camt_hv_update(camt_import)
+                elif sinv_doc.ist_spenden_rechnung:
+                    camt_spenden_update(camt_import)
+                elif sinv_doc.ist_sonstige_rechnung:
+                    camt_produkte_update(camt_import)
+                camt_gebuchte_zahlung_update(camt_import)
+                frappe.db.commit()
         melde_fortschritt(camt_import, 'Verbuchen', index + 1, len(pes))
     
     melde_fortschritt(camt_import, 'Verbuchen', len(pes), len(pes), 'Schliesse Rücksetzprotokoll ab.')
