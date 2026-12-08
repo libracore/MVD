@@ -3,6 +3,7 @@
 # For license information, please see license.txt
 
 from __future__ import unicode_literals
+from contextlib import contextmanager
 import frappe
 from frappe.email.email_body import get_message_id
 from frappe.utils import cint, flt, getdate
@@ -135,6 +136,18 @@ def pe_zahlungsfolgeprozesse(pe, zahlungsbestaetigung=True):
     if zahlungsbestaetigung:
         send_zahlungsbestaetigungen(pe)
 
+@contextmanager
+def zahlungsbestaetigung_cache():
+    """
+        #2305 Performance Optimierung
+    """
+    previous = frappe.flags.get('camt_zahlungsbestaetigung_cache')
+    frappe.flags.camt_zahlungsbestaetigung_cache = {'regeln': {}, 'vorlagen': {}, 'absender': {}}
+    try:
+        yield
+    finally:
+        frappe.flags.camt_zahlungsbestaetigung_cache = previous
+
 def send_zahlungsbestaetigungen(pe):
     if pe.payment_type != 'Receive' or not pe.posting_date:
         return
@@ -167,17 +180,22 @@ def send_zahlungsbestaetigungen(pe):
         return
 
     # Alle sektionsspezifischen E-Mail Regeln
-    regeln = frappe.get_all(
-        'Zahlungsbestaetigung per Mail',
-        filters={
-            'parent': ['in', sektionen],
-            'parenttype': 'Sektion',
-            'parentfield': 'zahlungsbestaetigung_per_mail',
-            'e_mail_ausloesen_bis': ['>=', zahlungsdatum]
-        },
-        fields=['parent', 'aus_mrj', 'e_mail_vorlage'],
-        order_by='e_mail_ausloesen_bis asc, idx asc'
-    )
+    cache = frappe.flags.get('camt_zahlungsbestaetigung_cache')
+    regel_cache = cache['regeln'] if cache is not None else {}
+    regel_key = (tuple(sorted(sektionen)), zahlungsdatum)
+    if regel_key not in regel_cache:
+        regel_cache[regel_key] = frappe.get_all(
+            'Zahlungsbestaetigung per Mail',
+            filters={
+                'parent': ['in', sektionen],
+                'parenttype': 'Sektion',
+                'parentfield': 'zahlungsbestaetigung_per_mail',
+                'e_mail_ausloesen_bis': ['>=', zahlungsdatum]
+            },
+            fields=['parent', 'aus_mrj', 'e_mail_vorlage'],
+            order_by='e_mail_ausloesen_bis asc, idx asc'
+        )
+    regeln = regel_cache[regel_key]
 
     passende_regeln = {}
     for regel in regeln:
@@ -186,8 +204,8 @@ def send_zahlungsbestaetigungen(pe):
         if key not in passende_regeln:
             passende_regeln[key] = regel
 
-    absender = {}
-    vorlagen = {}
+    absender = cache['absender'] if cache is not None else {}
+    vorlagen = cache['vorlagen'] if cache is not None else {}
     mitglieder = {}
     mitglied_dokumente = {}
     for sinv in rechnungen:

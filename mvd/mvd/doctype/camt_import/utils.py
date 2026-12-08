@@ -370,8 +370,9 @@ def zahlungen_matchen(camt_import):
             kontrollstand = dict(double_payment_control)
             abweichungen = list(matching_abweichungen)
             try:
-                _zahlungen_matchen_block(camt_import, block, kontrollstand, abweichungen,
-                    start, len(payment_entries))
+                referenzen = [pe.remarks.split(", ")[0].replace("QRR: ", "") for pe in block]
+                with fak_lookup_cache(camt_import, [ref for ref in referenzen if len(ref) > 26 and ref not in QRR_SINVS]):
+                    _zahlungen_matchen_block(camt_import, block, kontrollstand, abweichungen, start, len(payment_entries))
                 frappe.db.commit()
             except Exception as err:
                 frappe.db.rollback()
@@ -479,29 +480,39 @@ def verbuche_matches(camt_import):
     pes = get_rechnungs_matches_zum_verbuchen(camt_import)
     
     melde_fortschritt(camt_import, 'Verbuchen', 0, len(pes))
-    for index, pe in enumerate(pes):
-        pe_doc = frappe.get_doc("Payment Entry", pe.name)
-        if len(pe_doc.references) > 0:
-            sinv_doc = frappe.get_doc("Sales Invoice", pe_doc.references[0].reference_name)
-            pe_doc.camt_status = 'Verbucht'
-            try:
-                pe_doc.save(ignore_permissions=True)
-            except frappe.CancelledLinkError as err:
-                frappe.clear_messages()
-                _erfasse_stornierten_beleg(camt_import, pe_doc, err)
-            else:
-                pe_doc.submit()
-                if sinv_doc.ist_mitgliedschaftsrechnung:
-                    camt_mitgliedschaften_update(camt_import)
-                elif sinv_doc.ist_hv_rechnung:
-                    camt_hv_update(camt_import)
-                elif sinv_doc.ist_spenden_rechnung:
-                    camt_spenden_update(camt_import)
-                elif sinv_doc.ist_sonstige_rechnung:
-                    camt_produkte_update(camt_import)
-                camt_gebuchte_zahlung_update(camt_import)
-                frappe.db.commit()
-        melde_fortschritt(camt_import, 'Verbuchen', index + 1, len(pes))
+    from mvd.mvd.utils.hook_utils import zahlungsbestaetigung_cache
+
+    for start in range(0, len(pes), 100):
+        with zahlungsbestaetigung_cache():
+            for index, pe in enumerate(pes[start:start + 100], start):
+                pe_doc = frappe.get_doc("Payment Entry", pe.name)
+                if len(pe_doc.references) > 0:
+                    sinv_name = pe_doc.references[0].reference_name
+                    sinv_doc = frappe.db.get_value('Sales Invoice', sinv_name, [
+                        'ist_mitgliedschaftsrechnung', 'ist_hv_rechnung',
+                        'ist_spenden_rechnung', 'ist_sonstige_rechnung'
+                    ], as_dict=True)
+                    if sinv_doc is None:
+                        frappe.throw('Rechnung {0} wurde nicht gefunden.'.format(sinv_name), frappe.DoesNotExistError)
+                    pe_doc.camt_status = 'Verbucht'
+                    try:
+                        pe_doc.save(ignore_permissions=True)
+                    except frappe.CancelledLinkError as err:
+                        frappe.clear_messages()
+                        _erfasse_stornierten_beleg(camt_import, pe_doc, err)
+                    else:
+                        pe_doc.submit()
+                        if sinv_doc.ist_mitgliedschaftsrechnung:
+                            camt_mitgliedschaften_update(camt_import)
+                        elif sinv_doc.ist_hv_rechnung:
+                            camt_hv_update(camt_import)
+                        elif sinv_doc.ist_spenden_rechnung:
+                            camt_spenden_update(camt_import)
+                        elif sinv_doc.ist_sonstige_rechnung:
+                            camt_produkte_update(camt_import)
+                        camt_gebuchte_zahlung_update(camt_import)
+                        frappe.db.commit()
+                melde_fortschritt(camt_import, 'Verbuchen', index + 1, len(pes))
     
     melde_fortschritt(camt_import, 'Verbuchen', len(pes), len(pes), 'Schliesse Rücksetzprotokoll ab.')
     camt_status_update(camt_import, 'Verarbeitet')

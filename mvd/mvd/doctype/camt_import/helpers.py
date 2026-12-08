@@ -3,6 +3,7 @@
 # For license information, please see license.txt
 
 from __future__ import unicode_literals
+from contextlib import contextmanager
 import frappe
 from frappe import _
 from bs4 import BeautifulSoup
@@ -241,15 +242,48 @@ def sinv_lookup(qrr_ref, betrag, QRR_SINVS, camt_import=None, commit=True):
         # sinv nicht gefunden, starte suche nach Fakultativer Rechnung
         return fak_lookup(qrr_ref, betrag, camt_import=camt_import, commit=commit)
 
+@contextmanager
+def fak_lookup_cache(camt_import, referenzen):
+    """
+        #2305 Performance Optimierung
+    """
+    previous = frappe.flags.get('camt_fak_lookup_cache')
+    referenzen = set(referenzen)
+    namen = []
+    if referenzen:
+        namen = frappe.db.sql("""SELECT name FROM `tabFakultative Rechnung`
+            WHERE docstatus = 1 AND status = 'Unpaid'
+            AND REPLACE(qrr_referenz, ' ', '') IN ({0})""".format(
+                ', '.join(['%s'] * len(referenzen))), tuple(referenzen))
+    frappe.flags.camt_fak_lookup_cache = {
+        'camt_import': camt_import,
+        'referenzen': referenzen,
+        'namen': tuple(row[0] for row in namen)
+    }
+    try:
+        yield
+    finally:
+        frappe.flags.camt_fak_lookup_cache = previous
+
 def fak_lookup(qrr_ref, betrag, camt_import=None, commit=True):
     """
     Diese Funktion sucht nach gebuchten Fakultativen Rechnungen anhand der QRR-Referenznummer aus der CAMT-Zahlung
     """
-    faks = frappe.db.sql("""SELECT *
+    query = """SELECT name
                             FROM `tabFakultative Rechnung`
                             WHERE `docstatus` = 1
-                            AND REPLACE(`qrr_referenz`, ' ', '') = '{qrr_ref}'
-                            AND `status` = 'Unpaid'""".format(qrr_ref=qrr_ref), as_dict=True)
+                            AND REPLACE(`qrr_referenz`, ' ', '') = %s
+                            AND `status` = 'Unpaid'"""
+    values = (qrr_ref,)
+    cache = frappe.flags.get('camt_fak_lookup_cache')
+    if (cache and camt_import is not None and cache['camt_import'] == camt_import.name
+            and qrr_ref in cache['referenzen']):
+        if not cache['namen']:
+            return False
+        
+        query += ' AND name IN ({0})'.format(', '.join(['%s'] * len(cache['namen'])))
+        values += cache['namen']
+    faks = frappe.db.sql(query, values, as_dict=True)
     
     if len(faks) > 0:
         # FK gefunden

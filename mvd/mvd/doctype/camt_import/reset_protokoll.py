@@ -114,7 +114,8 @@ def merke_vorzustand(doctype, name, felder):
         return
     
     data = context['data']
-    if any(row['doctype'] == doctype and row['name'] == name for row in data['erstellt']):
+    key = (doctype, name)
+    if key in context['erstellt_index']:
         markiere_beleg(doctype, name)
         return
     
@@ -124,25 +125,28 @@ def merke_vorzustand(doctype, name, felder):
     
     frappe.db.sql('SELECT name FROM `tab{0}` WHERE name=%s FOR UPDATE'.format(doctype), (name,))
 
-    key = (doctype, name)
-    for row in data['vorher']:
-        if row['doctype'] == doctype and row['name'] == name:
-            if key not in context['vorher_beruehrt'] and row.get('nachher') is not None:
-                current = _zustand(doctype, name, list(row['vorher']))
-                fields = [field for field in row['vorher'] if doctype != 'Fakultative Rechnung' or field not in ('modified', 'modified_by')]
-                if current is None or any(current.get(field) != row['nachher'].get(field) for field in fields):
-                    row['konflikt'] = True
-            
-            neue_felder = [field for field in felder if field not in row['vorher']]
-            if neue_felder:
-                row['vorher'].update(_zustand(doctype, name, neue_felder))
-            
-            context['vorher_beruehrt'].add(key)
-            speichere(context['camt'], data)
+    row = context['vorher_index'].get(key)
+    if row is not None:
+        geaendert = False
+        if key not in context['vorher_beruehrt'] and row.get('nachher') is not None:
+            current = _zustand(doctype, name, list(row['vorher']))
+            fields = [field for field in row['vorher'] if doctype != 'Fakultative Rechnung' or field not in ('modified', 'modified_by')]
+            if current is None or any(current.get(field) != row['nachher'].get(field) for field in fields):
+                geaendert = not row.get('konflikt')
+                row['konflikt'] = True
 
-            return
+        neue_felder = [field for field in felder if field not in row['vorher']]
+        if neue_felder:
+            row['vorher'].update(_zustand(doctype, name, neue_felder))
+            geaendert = True
+
+        context['vorher_beruehrt'].add(key)
+        if geaendert:
+            speichere(context['camt'], data)
+        return
     
     data['vorher'].append({'doctype': doctype, 'name': name, 'vorher': _zustand(doctype, name, felder)})
+    context['vorher_index'][key] = data['vorher'][-1]
     context['vorher_beruehrt'].add(key)
     speichere(context['camt'], data)
 
@@ -152,9 +156,11 @@ def protokolliere_neuen_beleg(doc, event=None):
         return
     
     rows = context['data']['erstellt']
-    if not any(row['doctype'] == doc.doctype and row['name'] == doc.name for row in rows):
+    key = (doc.doctype, doc.name)
+    if key not in context['erstellt_index']:
         rows.append({'doctype': doc.doctype, 'name': doc.name})
-        context['erstellt_beruehrt'].add((doc.doctype, doc.name))
+        context['erstellt_index'][key] = rows[-1]
+        context['erstellt_beruehrt'].add(key)
         speichere(context['camt'], context['data'])
 
 def markiere_beleg(doctype, name):
@@ -163,15 +169,13 @@ def markiere_beleg(doctype, name):
         return
     
     key = (doctype, name)
-    for row in context['data']['erstellt']:
-        if (row['doctype'], row['name']) == key:
-            if key not in context['erstellt_beruehrt'] and row.get('fingerprint'):
-                if fingerprint(frappe.get_doc(doctype, name)) != row['fingerprint']:
-                    row['konflikt'] = True
+    row = context['erstellt_index'].get(key)
+    if row is not None:
+        if key not in context['erstellt_beruehrt'] and row.get('fingerprint'):
+            if fingerprint(frappe.get_doc(doctype, name)) != row['fingerprint']:
+                row['konflikt'] = True
 
-            context['erstellt_beruehrt'].add(key)
-
-            return
+        context['erstellt_beruehrt'].add(key)
 
 @contextmanager
 def erfassen(camt):
@@ -191,6 +195,8 @@ def erfassen(camt):
     context = {
         'camt': camt,
         'data': data,
+        'vorher_index': dict(((row['doctype'], row['name']), row) for row in data['vorher']),
+        'erstellt_index': dict(((row['doctype'], row['name']), row) for row in data['erstellt']),
         'vorher_beruehrt': set(),
         'erstellt_beruehrt': set()
     }

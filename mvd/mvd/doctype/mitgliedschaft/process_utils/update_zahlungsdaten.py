@@ -278,7 +278,13 @@ def get_ampelfarbe(mitgliedschaft, db_direct=False, need_object_load=False):
             mitgliedschaft.ampel_farbe = farbe
 
     if need_object_load:
-        mitgliedschaft = frappe.get_doc("Mitgliedschaft", mitgliedschaft)
+        mitglied_id = mitgliedschaft
+        mitgliedschaft = frappe.db.get_value('Mitgliedschaft', mitglied_id, [
+            'name', 'status_c', 'ampel_farbe', 'bezahltes_mitgliedschaftsjahr',
+            'sektion_id', 'eintrittsdatum'
+        ], as_dict=True)
+        if mitgliedschaft is None:
+            frappe.throw('Mitgliedschaft {0} wurde nicht gefunden.'.format(mitglied_id), frappe.DoesNotExistError)
 
     if mitgliedschaft.status_c in AMPEL_IMMER_ROT_STATUS:
         return _set_ampel('ampelrot')
