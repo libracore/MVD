@@ -212,6 +212,7 @@
    "fieldtype": "Data",
    "in_list_view": 1,
    "label": "Titel",
+   "permlevel": 1,
    "reqd": 1,
    "unique": 1
   },
@@ -220,6 +221,7 @@
    "fieldname": "karenzfrist",
    "fieldtype": "Int",
    "label": "Karenzfrist",
+   "permlevel": 1,
    "reqd": 1
   },
   {
@@ -234,6 +236,7 @@
    "fieldtype": "Data",
    "in_list_view": 1,
    "label": "Sektionscode",
+   "permlevel": 1,
    "reqd": 1
   },
   {
@@ -241,6 +244,7 @@
    "fieldtype": "Int",
    "in_list_view": 1,
    "label": "Sektion ID",
+   "permlevel": 1,
    "reqd": 1
   },
   {
@@ -256,19 +260,22 @@
   {
    "fieldname": "default_ort",
    "fieldtype": "Data",
-   "label": "Ort Korrespndenz (Default)"
+   "label": "Ort Korrespndenz (Default)",
+   "permlevel": 1
   },
   {
    "fieldname": "company",
    "fieldtype": "Link",
    "label": "Unternehmen",
-   "options": "Company"
+   "options": "Company",
+   "permlevel": 1
   },
   {
    "fieldname": "mitgliedschafts_artikel",
    "fieldtype": "Link",
    "label": "Artikel Mitgliedschaft (Privat)",
-   "options": "Item"
+   "options": "Item",
+   "permlevel": 1
   },
   {
    "collapsible": 1,
@@ -282,6 +289,7 @@
    "fieldname": "fz_links",
    "fieldtype": "Code",
    "label": "Links",
+   "permlevel": 1,
    "reqd": 1
   },
   {
@@ -289,6 +297,7 @@
    "fieldname": "fz_mitte",
    "fieldtype": "Code",
    "label": "Mitte",
+   "permlevel": 1,
    "reqd": 1
   },
   {
@@ -296,6 +305,7 @@
    "fieldname": "fz_rechts",
    "fieldtype": "Code",
    "label": "Rechts",
+   "permlevel": 1,
    "reqd": 1
   },
   {
@@ -316,6 +326,7 @@
    "fieldname": "ausweis_rueckseite",
    "fieldtype": "HTML Editor",
    "label": "Ausweis R\u00fcckseite",
+   "permlevel": 1,
    "reqd": 1
   },
   {
@@ -327,6 +338,7 @@
    "fieldname": "kuendigungs_stichtag",
    "fieldtype": "Date",
    "label": "Stichtag K\u00fcndigung",
+   "permlevel": 1,
    "reqd": 1
   },
   {
@@ -334,6 +346,7 @@
    "fieldname": "gratis_bis_ende_jahr",
    "fieldtype": "Date",
    "label": "Stichtag Gratis bis ende Jahr",
+   "permlevel": 1,
    "reqd": 1
   },
   {
@@ -341,37 +354,43 @@
    "fieldname": "reduzierter_mitgliederbeitrag",
    "fieldtype": "Date",
    "label": "Stichtag Reduzierter Mitgliederbeitrag",
+   "permlevel": 1,
    "reqd": 1
   },
   {
    "fieldname": "mitgliedschafts_artikel_reduziert",
    "fieldtype": "Link",
    "label": "Artikel Mitgliedschaft (Abweichend / Reduziert)",
-   "options": "Item"
+   "options": "Item",
+   "permlevel": 1
   },
   {
    "fieldname": "mitgliedschafts_artikel_gratis",
    "fieldtype": "Link",
    "label": "Artikel Mitgliedschaft (Gratis)",
-   "options": "Item"
+   "options": "Item",
+   "permlevel": 1
   },
   {
    "fieldname": "pos_barzahlung",
    "fieldtype": "Link",
    "label": "POS Profil f\u00fcr Zahlungen vor Ort",
-   "options": "POS Profile"
+   "options": "POS Profile",
+   "permlevel": 1
   },
   {
    "fieldname": "hv_artikel",
    "fieldtype": "Link",
    "label": "Artikel HV",
-   "options": "Item"
+   "options": "Item",
+   "permlevel": 1
   },
   {
    "default": "12",
    "fieldname": "betrag_hv",
    "fieldtype": "Currency",
    "label": "Betrag HV",
+   "permlevel": 1,
    "reqd": 1
   },
   {
@@ -384,13 +403,15 @@
    "fieldname": "default_customer",
    "fieldtype": "Link",
    "label": "Standard Kunde",
-   "options": "Customer"
+   "options": "Customer",
+   "permlevel": 1
   },
   {
    "fieldname": "account",
    "fieldtype": "Link",
    "label": "Standard Account",
-   "options": "Account"
+   "options": "Account",
+   "permlevel": 1
   },
   {
    "fieldname": "cb_5",
@@ -400,31 +421,36 @@
    "fieldname": "spenden_artikel",
    "fieldtype": "Link",
    "label": "Artikel Spende",
-   "options": "Item"
+   "options": "Item",
+   "permlevel": 1
   },
   {
    "fieldname": "mitgliedschafts_artikel_geschaeft",
    "fieldtype": "Link",
    "label": "Artikel Mitgliedschaft (Gesch\u00e4ft)",
-   "options": "Item"
+   "options": "Item",
+   "permlevel": 1
   },
   {
    "fieldname": "virtueller_user",
    "fieldtype": "Link",
    "label": "Virtueller User",
-   "options": "User"
+   "options": "User",
+   "permlevel": 1
   },
   {
    "fieldname": "zwischen_konto",
    "fieldtype": "Link",
    "label": "Zwischen Konto",
-   "options": "Account"
+   "options": "Account",
+   "permlevel": 1
   },
   {
    "fieldname": "kulanz_konto",
    "fieldtype": "Link",
    "label": "Kulanz Konto",
-   "options": "Account"
+   "options": "Account",
+   "permlevel": 1
   },
   {
    "fieldname": "section_firmenverrechnung",
@@ -433,42 +459,47 @@
    "collapsible": 1
   },
   {
+   "depends_on": "eval:doc.company",
+   "description": "Passivkonto der Sektionsfirma. Vorschlag, wenn diese Sektion die Importsektion ist.",
    "fieldname": "firmenverrechnung_verbindlichkeitskonto",
    "fieldtype": "Link",
    "label": "Standard-Verbindlichkeitskonto",
    "options": "Account",
-   "depends_on": "eval:doc.company",
-   "description": "Passivkonto der Sektionsfirma. Vorschlag, wenn diese Sektion die Importsektion ist."
+   "permlevel": 1
   },
   {
    "fieldname": "cb_firmenverrechnung",
    "fieldtype": "Column Break"
   },
   {
+   "depends_on": "eval:doc.company",
+   "description": "Aktivkonto der Sektionsfirma. Vorschlag, wenn diese Sektion die Rechnungssektion ist.",
    "fieldname": "firmenverrechnung_forderungskonto",
    "fieldtype": "Link",
    "label": "Standard-Forderungskonto",
    "options": "Account",
-   "depends_on": "eval:doc.company",
-   "description": "Aktivkonto der Sektionsfirma. Vorschlag, wenn diese Sektion die Rechnungssektion ist."
+   "permlevel": 1
   },
   {
    "fieldname": "mitgliedschafts_artikel_beitritt",
    "fieldtype": "Link",
    "label": "Artikel Beitrittsgeb\u00fchr (Privat)",
-   "options": "Item"
+   "options": "Item",
+   "permlevel": 1
   },
   {
    "fieldname": "mitgliedschafts_artikel_beitritt_geschaeft",
    "fieldtype": "Link",
    "label": "Artikel Beitrittsgeb\u00fchr (Gesch\u00e4ft)",
-   "options": "Item"
+   "options": "Item",
+   "permlevel": 1
   },
   {
    "default": "0",
    "fieldname": "pseudo_sektion",
    "fieldtype": "Check",
-   "label": "Pseudo Sektion"
+   "label": "Pseudo Sektion",
+   "permlevel": 1
   },
   {
    "collapsible": 1,
@@ -480,20 +511,23 @@
    "fieldname": "todo_gruppen",
    "fieldtype": "Table",
    "label": "ToDo Gruppen",
-   "options": "ToDo Gruppen"
+   "options": "ToDo Gruppen",
+   "permlevel": 1
   },
   {
    "default": "0",
    "fieldname": "keine_mitgliedschaftssektion",
    "fieldtype": "Check",
-   "label": "Keine Mitgliedschaftssektion"
+   "label": "Keine Mitgliedschaftssektion",
+   "permlevel": 1
   },
   {
    "default": "0",
    "description": "Diese Checkbox bewirkt, dass das Datum des Zahlungseingangs f\u00fcr das Mitgliedschafts- respektive HV-Jahr ber\u00fccksichtigt wird.",
    "fieldname": "folgejahr_regelung",
    "fieldtype": "Check",
-   "label": "Folgejahr Regelung aktiviert"
+   "label": "Folgejahr Regelung aktiviert",
+   "permlevel": 1
   },
   {
    "collapsible": 1,
@@ -505,36 +539,42 @@
    "fieldname": "mahnstufe_1",
    "fieldtype": "Int",
    "label": "Mahnung 1 nach ... Tagen (ab F\u00e4lligkeitsdatum)",
+   "permlevel": 1,
    "reqd": 1
   },
   {
    "fieldname": "mahnstufe_2",
    "fieldtype": "Int",
    "label": "Mahnung 2 nach ... Tagen (ab F\u00e4lligkeitsdatum)",
+   "permlevel": 1,
    "reqd": 1
   },
   {
    "fieldname": "mahnstufe_3",
    "fieldtype": "Int",
    "label": "Mahnung 3 nach ... Tagen (ab F\u00e4lligkeitsdatum)",
+   "permlevel": 1,
    "reqd": 1
   },
   {
    "fieldname": "mahnung_absender_adresse",
    "fieldtype": "Data",
    "label": "E-Mail Absender Adresse",
+   "permlevel": 1,
    "reqd": 1
   },
   {
    "fieldname": "mahnung_absender_name",
    "fieldtype": "Data",
    "label": "E-Mail Absender Name",
+   "permlevel": 1,
    "reqd": 1
   },
   {
    "fieldname": "footer",
    "fieldtype": "HTML Editor",
-   "label": "E-Mail Footer"
+   "label": "E-Mail Footer",
+   "permlevel": 1
   },
   {
    "collapsible": 1,
@@ -564,23 +604,27 @@
    "fieldname": "legacy_mode",
    "fieldtype": "Select",
    "label": "Legacy Mode",
-   "options": "0\n1\n2\n3"
+   "options": "0\n1\n2\n3",
+   "permlevel": 1
   },
   {
    "depends_on": "eval:doc.legacy_mode != '0'",
    "fieldname": "legacy_email",
    "fieldtype": "Data",
-   "label": "E-Mail Empfangsadresse"
+   "label": "E-Mail Empfangsadresse",
+   "permlevel": 1
   },
   {
    "fieldname": "legacy_mail_absender_mail",
    "fieldtype": "Data",
-   "label": "E-Mail Absender Adresse"
+   "label": "E-Mail Absender Adresse",
+   "permlevel": 1
   },
   {
    "fieldname": "legacy_mail_absende_name",
    "fieldtype": "Data",
-   "label": "E-Mail Absender Name"
+   "label": "E-Mail Absender Name",
+   "permlevel": 1
   },
   {
    "description": "\u00c4nderungen hier werden automatisch auch beim Email Konto im Feld Automatische R\u00fcckantwort (Auto Reply Message) erg\u00e4nzt.",
@@ -592,25 +636,29 @@
    "fieldname": "default_emailberatung_todo_gruppe",
    "fieldtype": "Link",
    "label": "Standard Berater*in",
-   "options": "Termin Kontaktperson"
+   "options": "Termin Kontaktperson",
+   "permlevel": 1
   },
   {
    "fieldname": "default_rueckfragen_email_template",
    "fieldtype": "Link",
    "label": "Default E-Mail Template f\u00fcr R\u00fcckfragen",
-   "options": "Email Template"
+   "options": "Email Template",
+   "permlevel": 1
   },
   {
    "default": "45",
    "fieldname": "default_termindauer",
    "fieldtype": "Int",
-   "label": "Default Termindauer"
+   "label": "Default Termindauer",
+   "permlevel": 1
   },
   {
    "fieldname": "default_terminbestaetigung_email_template",
    "fieldtype": "Link",
    "label": "Default E-Mail Template f\u00fcr Terminbest\u00e4tigung",
-   "options": "Email Template"
+   "options": "Email Template",
+   "permlevel": 1
   },
   {
    "collapsible": 1,
@@ -621,18 +669,21 @@
   {
    "fieldname": "referenzblock",
    "fieldtype": "Code",
-   "label": "Referenzblock"
+   "label": "Referenzblock",
+   "permlevel": 1
   },
   {
    "default": "0",
    "fieldname": "mwst_faktura_ausblenden",
    "fieldtype": "Check",
-   "label": "MWST In Faktura Rechnung ausblenden"
+   "label": "MWST In Faktura Rechnung ausblenden",
+   "permlevel": 1
   },
   {
    "fieldname": "mahnstufe_4",
    "fieldtype": "Int",
    "label": "Mahnung 4 nach ... Tagen (ab F\u00e4lligkeitsdatum)",
+   "permlevel": 1,
    "reqd": 1
   },
   {
@@ -645,18 +696,21 @@
    "fieldname": "serien_email_absender_adresse",
    "fieldtype": "Data",
    "label": "E-Mail Absender Adresse",
+   "permlevel": 1,
    "reqd": 1
   },
   {
    "fieldname": "serien_email_absender_name",
    "fieldtype": "Data",
    "label": "E-Mail Absender Name",
+   "permlevel": 1,
    "reqd": 1
   },
   {
    "fieldname": "serien_email_footer",
    "fieldtype": "HTML Editor",
-   "label": "E-Mail Footer"
+   "label": "E-Mail Footer",
+   "permlevel": 1
   },
   {
    "collapsible": 1,
@@ -668,7 +722,8 @@
    "fieldname": "zahlungsbestaetigung_per_mail",
    "fieldtype": "Table",
    "label": "Zahlungsbest\u00e4tigung per Mail",
-   "options": "Zahlungsbestaetigung per Mail"
+   "options": "Zahlungsbestaetigung per Mail",
+   "permlevel": 1
   },
   {
    "fieldname": "default_terminbest_hinweis_de",
@@ -689,50 +744,59 @@
   {
    "fieldname": "mzr_email",
    "fieldtype": "Data",
-   "label": "MZR E-Mail"
+   "label": "MZR E-Mail",
+   "permlevel": 1
   },
   {
    "fieldname": "mzr_strasse",
    "fieldtype": "Data",
-   "label": "MZR Strasse"
+   "label": "MZR Strasse",
+   "permlevel": 1
   },
   {
    "fieldname": "mzr_plz",
    "fieldtype": "Data",
-   "label": "MZR PLZ"
+   "label": "MZR PLZ",
+   "permlevel": 1
   },
   {
    "fieldname": "mzr_ort",
    "fieldtype": "Data",
-   "label": "MZR Ort"
+   "label": "MZR Ort",
+   "permlevel": 1
   },
   {
    "fieldname": "mzr_telefon",
    "fieldtype": "Data",
-   "label": "MZR Telefon"
+   "label": "MZR Telefon",
+   "permlevel": 1
   },
   {
    "fieldname": "mzr_website",
    "fieldtype": "Data",
-   "label": "MZR Website"
+   "label": "MZR Website",
+   "permlevel": 1
   },
   {
    "default": "0",
    "fieldname": "mzr_beratung",
    "fieldtype": "Check",
-   "label": "MZR Beratung"
+   "label": "MZR Beratung",
+   "permlevel": 1
   },
   {
    "default": "0",
    "fieldname": "mzr_neutral",
    "fieldtype": "Check",
-   "label": "MZR Neutral"
+   "label": "MZR Neutral",
+   "permlevel": 1
   },
   {
    "default": "0",
    "fieldname": "mzr_unsure_special",
    "fieldtype": "Check",
-   "label": "MZR Alter unsicher speziell"
+   "label": "MZR Alter unsicher speziell",
+   "permlevel": 1
   },
   {
    "fieldname": "column_break_78",
@@ -745,12 +809,14 @@
   {
    "fieldname": "hinweis_mietzinsrechner_erhoehung",
    "fieldtype": "Code",
-   "label": "Hinweis Mietzinsrechner Erhoehung"
+   "label": "Hinweis Mietzinsrechner Erhoehung",
+   "permlevel": 1
   },
   {
    "fieldname": "hinweis_mietzinsrechner_senkung",
    "fieldtype": "Code",
-   "label": "Hinweis Mietzinsrechner Senkung"
+   "label": "Hinweis Mietzinsrechner Senkung",
+   "permlevel": 1
   },
   {
    "collapsible": 1,
@@ -761,119 +827,140 @@
   {
    "fieldname": "payrexx_instance_name",
    "fieldtype": "Data",
-   "label": "payrexx_instance_name"
+   "label": "payrexx_instance_name",
+   "permlevel": 1
   },
   {
    "fieldname": "payrexx_instance_uuid",
    "fieldtype": "Data",
-   "label": "payrexx_instance_uuid"
+   "label": "payrexx_instance_uuid",
+   "permlevel": 1
   },
   {
    "fieldname": "pw_sektion_name",
    "fieldtype": "Data",
-   "label": "pw_sektion_name"
+   "label": "pw_sektion_name",
+   "permlevel": 1
   },
   {
    "fieldname": "pw_adresse_zusatz",
    "fieldtype": "Data",
-   "label": "pw_adresse_zusatz"
+   "label": "pw_adresse_zusatz",
+   "permlevel": 1
   },
   {
    "fieldname": "pw_adresse_pf",
    "fieldtype": "Data",
-   "label": "pw_adresse_pf"
+   "label": "pw_adresse_pf",
+   "permlevel": 1
   },
   {
    "fieldname": "pw_adresse_str_nr",
    "fieldtype": "Data",
-   "label": "pw_adresse_str_nr"
+   "label": "pw_adresse_str_nr",
+   "permlevel": 1
   },
   {
    "fieldname": "pw_adresse_plz_ort",
    "fieldtype": "Data",
-   "label": "pw_adresse_plz_ort"
+   "label": "pw_adresse_plz_ort",
+   "permlevel": 1
   },
   {
    "fieldname": "pw_tel",
    "fieldtype": "Data",
-   "label": "pw_tel"
+   "label": "pw_tel",
+   "permlevel": 1
   },
   {
    "fieldname": "pw_email",
    "fieldtype": "Data",
-   "label": "pw_email"
+   "label": "pw_email",
+   "permlevel": 1
   },
   {
    "fieldname": "pw_oeff_mo_vm",
    "fieldtype": "Data",
    "label": "pw_oeff_mo_vm",
-   "length": 20
+   "length": 20,
+   "permlevel": 1
   },
   {
    "fieldname": "pw_oeff_mo_nm",
    "fieldtype": "Data",
    "label": "pw_oeff_mo_nm",
-   "length": 20
+   "length": 20,
+   "permlevel": 1
   },
   {
    "fieldname": "pw_oeff_di_vm",
    "fieldtype": "Data",
    "label": "pw_oeff_di_vm",
-   "length": 20
+   "length": 20,
+   "permlevel": 1
   },
   {
    "fieldname": "pw_oeff_di_nm",
    "fieldtype": "Data",
    "label": "pw_oeff_di_nm",
-   "length": 20
+   "length": 20,
+   "permlevel": 1
   },
   {
    "fieldname": "pw_oeff_mi_vm",
    "fieldtype": "Data",
    "label": "pw_oeff_mi_vm",
-   "length": 20
+   "length": 20,
+   "permlevel": 1
   },
   {
    "fieldname": "pw_oeff_mi_nm",
    "fieldtype": "Data",
    "label": "pw_oeff_mi_nm",
-   "length": 20
+   "length": 20,
+   "permlevel": 1
   },
   {
    "fieldname": "pw_oeff_do_vm",
    "fieldtype": "Data",
    "label": "pw_oeff_do_vm",
-   "length": 20
+   "length": 20,
+   "permlevel": 1
   },
   {
    "fieldname": "pw_oeff_do_nm",
    "fieldtype": "Data",
    "label": "pw_oeff_do_nm",
-   "length": 20
+   "length": 20,
+   "permlevel": 1
   },
   {
    "fieldname": "pw_oeff_fr_vm",
    "fieldtype": "Data",
    "label": "pw_oeff_fr_vm",
-   "length": 20
+   "length": 20,
+   "permlevel": 1
   },
   {
    "fieldname": "pw_oeff_fr_nm",
    "fieldtype": "Data",
    "label": "pw_oeff_fr_nm",
-   "length": 20
+   "length": 20,
+   "permlevel": 1
   },
   {
    "fieldname": "pw_oeff_sa_vm",
    "fieldtype": "Data",
    "label": "pw_oeff_sa_vm",
-   "length": 20
+   "length": 20,
+   "permlevel": 1
   },
   {
    "fieldname": "pw_oeff_sa_nm",
    "fieldtype": "Data",
    "label": "pw_oeff_sa_nm",
-   "length": 20
+   "length": 20,
+   "permlevel": 1
   },
   {
    "fieldname": "pw_colb2",
@@ -900,48 +987,56 @@
   {
    "fieldname": "pw_tb_tel",
    "fieldtype": "Data",
-   "label": "pw_tb_tel"
+   "label": "pw_tb_tel",
+   "permlevel": 1
   },
   {
    "fieldname": "pw_tb_oeff_lauftext",
    "fieldtype": "Data",
-   "label": "pw_tb_oeff_lauftext"
+   "label": "pw_tb_oeff_lauftext",
+   "permlevel": 1
   },
   {
    "fieldname": "pw_tb_oeff_mo_vm",
    "fieldtype": "Data",
    "label": "pw_tb_oeff_mo_vm",
-   "length": 20
+   "length": 20,
+   "permlevel": 1
   },
   {
    "fieldname": "pw_tb_oeff_di_vm",
    "fieldtype": "Data",
    "label": "pw_tb_oeff_di_vm",
-   "length": 20
+   "length": 20,
+   "permlevel": 1
   },
   {
    "fieldname": "pw_tb_oeff_mi_vm",
    "fieldtype": "Data",
    "label": "pw_tb_oeff_mi_vm",
-   "length": 20
+   "length": 20,
+   "permlevel": 1
   },
   {
    "fieldname": "pw_tb_oeff_do_vm",
    "fieldtype": "Data",
    "label": "pw_tb_oeff_do_vm",
-   "length": 20
+   "length": 20,
+   "permlevel": 1
   },
   {
    "fieldname": "pw_tb_oeff_fr_vm",
    "fieldtype": "Data",
    "label": "pw_tb_oeff_fr_vm",
-   "length": 20
+   "length": 20,
+   "permlevel": 1
   },
   {
    "fieldname": "pw_tb_oeff_sa_vm",
    "fieldtype": "Data",
    "label": "pw_tb_oeff_sa_vm",
-   "length": 20
+   "length": 20,
+   "permlevel": 1
   },
   {
    "collapsible": 1,
@@ -957,37 +1052,43 @@
    "fieldname": "pw_tb_oeff_mo_nm",
    "fieldtype": "Data",
    "label": "pw_tb_oeff_mo_nm",
-   "length": 20
+   "length": 20,
+   "permlevel": 1
   },
   {
    "fieldname": "pw_tb_oeff_di_nm",
    "fieldtype": "Data",
    "label": "pw_tb_oeff_di_nm",
-   "length": 20
+   "length": 20,
+   "permlevel": 1
   },
   {
    "fieldname": "pw_tb_oeff_mi_nm",
    "fieldtype": "Data",
    "label": "pw_tb_oeff_mi_nm",
-   "length": 20
+   "length": 20,
+   "permlevel": 1
   },
   {
    "fieldname": "pw_tb_oeff_do_nm",
    "fieldtype": "Data",
    "label": "pw_tb_oeff_do_nm",
-   "length": 20
+   "length": 20,
+   "permlevel": 1
   },
   {
    "fieldname": "pw_tb_oeff_fr_nm",
    "fieldtype": "Data",
    "label": "pw_tb_oeff_fr_nm",
-   "length": 20
+   "length": 20,
+   "permlevel": 1
   },
   {
    "fieldname": "pw_tb_oeff_sa_nm",
    "fieldtype": "Data",
    "label": "pw_tb_oeff_sa_nm",
-   "length": 20
+   "length": 20,
+   "permlevel": 1
   },
   {
    "collapsible": 1,
@@ -999,37 +1100,43 @@
    "fieldname": "pw_tb_mg_oeff_mo_vm",
    "fieldtype": "Data",
    "label": "pw_tb_mg_oeff_mo_vm",
-   "length": 20
+   "length": 20,
+   "permlevel": 1
   },
   {
    "fieldname": "pw_tb_mg_oeff_di_vm",
    "fieldtype": "Data",
    "label": "pw_tb_mg_oeff_di_vm",
-   "length": 20
+   "length": 20,
+   "permlevel": 1
   },
   {
    "fieldname": "pw_tb_mg_oeff_mi_vm",
    "fieldtype": "Data",
    "label": "pw_tb_mg_oeff_mi_vm",
-   "length": 20
+   "length": 20,
+   "permlevel": 1
   },
   {
    "fieldname": "pw_tb_mg_oeff_do_vm",
    "fieldtype": "Data",
    "label": "pw_tb_mg_oeff_do_vm",
-   "length": 20
+   "length": 20,
+   "permlevel": 1
   },
   {
    "fieldname": "pw_tb_mg_oeff_fr_vm",
    "fieldtype": "Data",
    "label": "pw_tb_mg_oeff_fr_vm",
-   "length": 20
+   "length": 20,
+   "permlevel": 1
   },
   {
    "fieldname": "pw_tb_mg_oeff_sa_vm",
    "fieldtype": "Data",
    "label": "pw_tb_mg_oeff_sa_vm",
-   "length": 20
+   "length": 20,
+   "permlevel": 1
   },
   {
    "fieldname": "column_break_136",
@@ -1039,37 +1146,43 @@
    "fieldname": "pw_tb_mg_oeff_mo_nm",
    "fieldtype": "Data",
    "label": "pw_tb_mg_oeff_mo_nm",
-   "length": 20
+   "length": 20,
+   "permlevel": 1
   },
   {
    "fieldname": "pw_tb_mg_oeff_di_nm",
    "fieldtype": "Data",
    "label": "pw_tb_mg_oeff_di_nm",
-   "length": 20
+   "length": 20,
+   "permlevel": 1
   },
   {
    "fieldname": "pw_tb_mg_oeff_mi_nm",
    "fieldtype": "Data",
    "label": "pw_tb_mg_oeff_mi_nm",
-   "length": 20
+   "length": 20,
+   "permlevel": 1
   },
   {
    "fieldname": "pw_tb_mg_oeff_do_nm",
    "fieldtype": "Data",
    "label": "pw_tb_mg_oeff_do_nm",
-   "length": 20
+   "length": 20,
+   "permlevel": 1
   },
   {
    "fieldname": "pw_tb_mg_oeff_fr_nm",
    "fieldtype": "Data",
    "label": "pw_tb_mg_oeff_fr_nm",
-   "length": 20
+   "length": 20,
+   "permlevel": 1
   },
   {
    "fieldname": "pw_tb_mg_oeff_sa_nm",
    "fieldtype": "Data",
    "label": "pw_tb_mg_oeff_sa_nm",
-   "length": 20
+   "length": 20,
+   "permlevel": 1
   },
   {
    "collapsible": 1,
@@ -1081,37 +1194,43 @@
    "fieldname": "pw_tb_nmg_oeff_mo_vm",
    "fieldtype": "Data",
    "label": "pw_tb_nmg_oeff_mo_vm",
-   "length": 20
+   "length": 20,
+   "permlevel": 1
   },
   {
    "fieldname": "pw_tb_nmg_oeff_di_vm",
    "fieldtype": "Data",
    "label": "pw_tb_nmg_oeff_di_vm",
-   "length": 20
+   "length": 20,
+   "permlevel": 1
   },
   {
    "fieldname": "pw_tb_nmg_oeff_mi_vm",
    "fieldtype": "Data",
    "label": "pw_tb_nmg_oeff_mi_vm",
-   "length": 20
+   "length": 20,
+   "permlevel": 1
   },
   {
    "fieldname": "pw_tb_nmg_oeff_do_vm",
    "fieldtype": "Data",
    "label": "pw_tb_nmg_oeff_do_vm",
-   "length": 20
+   "length": 20,
+   "permlevel": 1
   },
   {
    "fieldname": "pw_tb_nmg_oeff_fr_vm",
    "fieldtype": "Data",
    "label": "pw_tb_nmg_oeff_fr_vm",
-   "length": 20
+   "length": 20,
+   "permlevel": 1
   },
   {
    "fieldname": "pw_tb_nmg_oeff_sa_vm",
    "fieldtype": "Data",
    "label": "pw_tb_nmg_oeff_sa_vm",
-   "length": 20
+   "length": 20,
+   "permlevel": 1
   },
   {
    "fieldname": "column_break_150",
@@ -1121,37 +1240,43 @@
    "fieldname": "pw_tb_nmg_oeff_mo_nm",
    "fieldtype": "Data",
    "label": "pw_tb_nmg_oeff_mo_nm",
-   "length": 20
+   "length": 20,
+   "permlevel": 1
   },
   {
    "fieldname": "pw_tb_nmg_oeff_di_nm",
    "fieldtype": "Data",
    "label": "pw_tb_nmg_oeff_di_nm",
-   "length": 20
+   "length": 20,
+   "permlevel": 1
   },
   {
    "fieldname": "pw_tb_nmg_oeff_mi_nm",
    "fieldtype": "Data",
    "label": "pw_tb_nmg_oeff_mi_nm",
-   "length": 20
+   "length": 20,
+   "permlevel": 1
   },
   {
    "fieldname": "pw_tb_nmg_oeff_do_nm",
    "fieldtype": "Data",
    "label": "pw_tb_nmg_oeff_do_nm",
-   "length": 20
+   "length": 20,
+   "permlevel": 1
   },
   {
    "fieldname": "pw_tb_nmg_oeff_fr_nm",
    "fieldtype": "Data",
    "label": "pw_tb_nmg_oeff_fr_nm",
-   "length": 20
+   "length": 20,
+   "permlevel": 1
   },
   {
    "fieldname": "pw_tb_nmg_oeff_sa_nm",
    "fieldtype": "Data",
    "label": "pw_tb_nmg_oeff_sa_nm",
-   "length": 20
+   "length": 20,
+   "permlevel": 1
   },
   {
    "collapsible": 1,
@@ -1162,23 +1287,27 @@
   {
    "fieldname": "pw_text_kontaktformular",
    "fieldtype": "Long Text",
-   "label": "pw_text_kontaktformular"
+   "label": "pw_text_kontaktformular",
+   "permlevel": 1
   },
   {
    "fieldname": "pw_rechtsschutz_privat_text",
    "fieldtype": "Long Text",
-   "label": "pw_rechtsschutz_privat_text"
+   "label": "pw_rechtsschutz_privat_text",
+   "permlevel": 1
   },
   {
    "fieldname": "pw_rechtsschutz_geschaeft_text",
    "fieldtype": "Long Text",
-   "label": "pw_rechtsschutz_geschaeft_text"
+   "label": "pw_rechtsschutz_geschaeft_text",
+   "permlevel": 1
   },
   {
    "default": "0",
    "fieldname": "mahnstufe_5",
    "fieldtype": "Int",
    "label": "Mahnung 5 nach ... Tagen (ab F\u00e4lligkeitsdatum)",
+   "permlevel": 1,
    "reqd": 1
   },
   {
@@ -1191,79 +1320,91 @@
    "default": "0",
    "fieldname": "nc_enabled",
    "fieldtype": "Check",
-   "label": "NextCloud aktiv"
+   "label": "NextCloud aktiv",
+   "permlevel": 1
   },
   {
    "depends_on": "eval:doc.nc_enabled",
    "description": "z.B. MVZH",
    "fieldname": "nc_base_folder",
    "fieldtype": "Data",
-   "label": "Sektions Basisordner"
+   "label": "Sektions Basisordner",
+   "permlevel": 1
   },
   {
    "depends_on": "eval:doc.nc_enabled",
    "description": "z.B. Mitglieder<br>\n(Der Sektions Basisordner dient als Root)",
    "fieldname": "nc_mitglied_base_folder",
    "fieldtype": "Data",
-   "label": "Mitgliedschaften Basisordner"
+   "label": "Mitgliedschaften Basisordner",
+   "permlevel": 1
   },
   {
    "depends_on": "eval:doc.nc_enabled",
    "description": "(F\u00fcr Beratungen <b>ohne</b> Mitgliedschaften)<br>\nz.B. Beratungen<br>\n(Der Sektions Basisordner dient als Root)",
    "fieldname": "nc_beratung_base_folder",
    "fieldtype": "Data",
-   "label": "Beratungs Basisordner"
+   "label": "Beratungs Basisordner",
+   "permlevel": 1
   },
   {
    "depends_on": "eval:doc.nc_enabled",
    "description": "(F\u00fcr Beratungen <b>mit</b> Mitgliedschaften)<br>\nz.B. Beratungen<br>\n(Der Sektions Mitgliederordner/[MitgliedNr] dient als Root)",
    "fieldname": "nc_mitglied_beratung_base_folder",
    "fieldtype": "Data",
-   "label": "Mitglied-Beratung Basisordner"
+   "label": "Mitglied-Beratung Basisordner",
+   "permlevel": 1
   },
   {
    "fieldname": "visierende_person",
    "fieldtype": "Link",
    "label": "Visierende Person",
-   "options": "User"
+   "options": "User",
+   "permlevel": 1
   },
   {
    "fieldname": "template_bestaetigung_kontaktperson",
    "fieldtype": "Link",
    "label": "Template Best\u00e4tigung Kontaktperson",
-   "options": "Email Template"
+   "options": "Email Template",
+   "permlevel": 1
   },
   {
    "description": "Mail an die VA, wenn ihr ein Solifonds-Mandat zugewiesen wird oder sie es sich vormerkt. Nicht, wenn das Gesuch beim Erstellen gleich eingereicht wird. Ohne Eintrag geht keine Mail raus.",
    "fieldname": "template_vormerkung_solifonds",
    "fieldtype": "Link",
    "label": "Template Vormerkung Solifonds (an VA)",
-   "options": "Email Template"
+   "options": "Email Template",
+   "permlevel": 1
   },
   {
    "description": "Mail an die VA bei erteilter Kostengutsprache (mit PDF). Kann mit {% if doc.sprache == \"fr\" %} zweisprachig sein. Ohne Eintrag: eingebauter Text (de/fr) (#2253).",
    "fieldname": "template_bestaetigung_kontaktperson_solifonds",
    "fieldtype": "Link",
    "label": "Template Kostengutsprache Solifonds (an VA)",
-   "options": "Email Template"
+   "options": "Email Template",
+   "permlevel": 1
   },
   {
    "fieldname": "template_bestaetigung_mitglied",
    "fieldtype": "Link",
    "label": "Template Best\u00e4tigung Mitglied",
-   "options": "Email Template"
+   "options": "Email Template",
+   "permlevel": 1
   },
   {
    "fieldname": "template_suche_vertrauensanwaeltin",
    "fieldtype": "Link",
    "label": "Template Suche Vertrauensanw\u00e4lt*in",
-   "options": "Email Template"
+   "options": "Email Template",
+   "permlevel": 1
   },
   {
    "fieldname": "pos_zahlungsterminal",
    "fieldtype": "Link",
    "label": "POS Profil f\u00fcr Terminalzahlungen",
-   "options": "POS Profile"
+   "options": "POS Profile",
+   "permlevel": 1
   },
   {
    "collapsible": 1,
@@ -1275,71 +1416,82 @@
    "default": "0",
    "fieldname": "rsv_auto_email_enabled",
    "fieldtype": "Check",
-   "label": "Autom. Email Best\u00e4tigung"
+   "label": "Autom. Email Best\u00e4tigung",
+   "permlevel": 1
   },
   {
    "depends_on": "eval:doc.rsv_auto_email_enabled",
    "fieldname": "rsv_mail_template_va",
    "fieldtype": "Link",
    "label": "E-Mail-Vorlage VA",
-   "options": "Email Template"
+   "options": "Email Template",
+   "permlevel": 1
   },
   {
    "depends_on": "eval:doc.rsv_auto_email_enabled",
    "fieldname": "rsv_mail_template_mitglied",
    "fieldtype": "Link",
    "label": "E-Mail-Vorlage Mitglied",
-   "options": "Email Template"
+   "options": "Email Template",
+   "permlevel": 1
   },
   {
    "depends_on": "eval:doc.rsv_auto_email_enabled",
    "fieldname": "rsv_team_cc",
    "fieldtype": "Data",
-   "label": "CC Adresse f\u00fcr RSV-Team"
+   "label": "CC Adresse f\u00fcr RSV-Team",
+   "permlevel": 1
   },
   {
    "depends_on": "eval:doc.rsv_auto_email_enabled",
    "fieldname": "rsv_absender_name",
    "fieldtype": "Data",
-   "label": "RSV Absender Name"
+   "label": "RSV Absender Name",
+   "permlevel": 1
   },
   {
    "depends_on": "eval:doc.rsv_auto_email_enabled",
    "fieldname": "rsv_absender_account",
    "fieldtype": "Link",
    "label": "RSV Absender Account",
-   "options": "Email Account"
+   "options": "Email Account",
+   "permlevel": 1
   },
   {
    "default": "0",
    "description": "0: sofort; jede Antwort auf eine geschlossene Beratung erzeugt eine neue Beratung<br>\n1: ab 1 Tag nach Schliessung; neue Beratung<br>\n2: ab 2 Tagen nach Schliessung; neue Beratung<br>\netc.",
    "fieldname": "create_new_beratung_from_mail_after_days",
    "fieldtype": "Int",
-   "label": "Nach Tagen"
+   "label": "Nach Tagen",
+   "permlevel": 1
   },
   {
    "default": "0",
    "fieldname": "enable_new_beratung_from_mail_after_days",
    "fieldtype": "Check",
-   "label": "Neue Beratung aus E-Mail nach Tagen"
+   "label": "Neue Beratung aus E-Mail nach Tagen",
+   "permlevel": 1
   },
   {
    "depends_on": "eval:doc.nc_enabled",
    "description": "z.B. Interessenten<br>\n(Der Sektions Basisordner dient als Root)",
    "fieldname": "nc_interessenten_base_folder",
    "fieldtype": "Data",
-   "label": "Interessent*innen Basisordner"
+   "label": "Interessent*innen Basisordner",
+   "permlevel": 1
   },
   {
    "fieldname": "template_bestaetigung_rsv",
    "fieldtype": "Link",
    "label": "Template Bestaetigung RSV",
-   "options": "Email Template"
+   "options": "Email Template",
+   "permlevel": 1
   },
   {
    "fieldname": "e_mail_rsv",
    "fieldtype": "Data",
-   "label": "Email RSV"
+   "label": "Email RSV",
+   "permlevel": 1
   },
   {
    "collapsible": 1,
@@ -1352,27 +1504,31 @@
    "fieldname": "mandat_absender_mail",
    "fieldtype": "Data",
    "label": "Mandat E-Mail Absender Adresse",
-   "options": "Email"
+   "options": "Email",
+   "permlevel": 1
   },
   {
    "fieldname": "rsv_email_absender",
    "fieldtype": "Data",
-   "label": "RSV E-Mail Absender"
+   "label": "RSV E-Mail Absender",
+   "permlevel": 1
   },
   {
    "fieldname": "mandat_zip_passwort",
    "fieldtype": "Password",
-   "label": "Mandat ZIP Passwort"
+   "label": "Mandat ZIP Passwort",
+   "permlevel": 1
   },
   {
    "description": "Gilt allgemein, u. a. f\u00fcr die Abstimmungen \u00fcber Solifonds-Antr\u00e4ge (Abstimmungslink an alle aktiven Eintr\u00e4ge).",
    "fieldname": "vorstand",
    "fieldtype": "Table",
    "label": "Vorstand",
-   "options": "Sektion Vorstand"
+   "options": "Sektion Vorstand",
+   "permlevel": 1
   }
  ],
- "modified": "2026-11-20 10:00:00.000000",
+ "modified": "2026-12-10 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "MVD",
  "name": "Sektion",
@@ -1417,6 +1573,36 @@
    "role": "System Manager",
    "share": 1,
    "write": 1
+  },
+  {
+   "read": 1,
+   "role": "MV_Sektion_Bearbeiten",
+   "write": 1
+  },
+  {
+   "permlevel": 1,
+   "read": 1,
+   "role": "MV_RB"
+  },
+  {
+   "permlevel": 1,
+   "read": 1,
+   "role": "MV_MA"
+  },
+  {
+   "permlevel": 1,
+   "read": 1,
+   "role": "MV_RW"
+  },
+  {
+   "permlevel": 1,
+   "read": 1,
+   "role": "MV_GL"
+  },
+  {
+   "permlevel": 1,
+   "read": 1,
+   "role": "MV_Sektion_Bearbeiten"
   }
  ],
  "sort_field": "modified",
