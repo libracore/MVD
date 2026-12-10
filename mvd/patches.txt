@@ -48,3 +48,4 @@ mvd.patches.solifonds_va_bestaetigung.bestehende_als_gesendet
 mvd.patches.solifonds_vormerkung.template_mvbe
 mvd.patches.migrate_web_login_domain
 mvd.patches.migrate_web_login_to_local
+mvd.patches.issue_2308.sektion_bearbeiten_rolle
