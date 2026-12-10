@@ -30,6 +30,7 @@ function prepare_page(page) {
             <div class="rsv-linklist">
                 <ul>
                     <li><span class="indicator blue"><a href="/desk#List/RSVMandat/Report/Mandatsvergabe">Mandatsvergabe</a></span></li>
+                    <li><span class="indicator blue"><a href="/desk#query-report/RSV VA Vergabe">Auswertung Vergabe an VA</a></span></li>
                 </ul>
             </div>
         </div>
