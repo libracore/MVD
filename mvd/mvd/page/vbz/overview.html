@@ -30,7 +30,7 @@
     </div>
 
     <!-- hidden ausser bei MVBE -->
-    <div class="control-card blue-card" id="beratung" {% if frappe.boot.default_sektion != "MVBE" %} style="display: none;"{% endif %}>
+    <div class="control-card blue-card" id="beratung" {% if frappe.boot.default_sektion != "MVBE" && !frappe.user.has_role("System Manager") %} style="display: none;"{% endif %}>
         <center>
             <i class="fa fa-calendar-check-o blue-icon"></i>
             <p>{{ __("Beratung (MVBE)") }}</p>
@@ -38,7 +38,7 @@
     </div>
 
     <!-- hidden ausser bei MVZH -->
-    <div class="control-card blue-card" id="beratung_zh" {% if frappe.boot.default_sektion != "MVZH" %} style="display: none;"{% endif %}>
+    <div class="control-card blue-card" id="beratung_zh" {% if frappe.boot.default_sektion != "MVZH" && !frappe.user.has_role("System Manager") %} style="display: none;"{% endif %}>
         <center>
             <i class="fa fa-calendar-check-o blue-icon"></i>
             <p>{{ __("Beratung (MVZH)") }}</p>
@@ -46,7 +46,7 @@
     </div>
 
     <!-- hidden ausser bei MVLU -->
-    <div class="control-card blue-card" id="beratung_lu" {% if frappe.boot.default_sektion != "MVLU" %} style="display: none;"{% endif %}>
+    <div class="control-card blue-card" id="beratung_lu" {% if frappe.boot.default_sektion != "MVLU" && !frappe.user.has_role("System Manager") %} style="display: none;"{% endif %}>
         <center>
             <i class="fa fa-calendar-check-o blue-icon"></i>
             <p>{{ __("Beratung (MVLU)") }}</p>
@@ -54,7 +54,7 @@
     </div>
 
     <!-- hidden nur bei MVBE -->
-    <div class="control-card blue-card" id="beratung_alle_sektionen" {% if (frappe.boot.default_sektion == "MVBE") || (frappe.boot.default_sektion == "MVZH") %} style="display: none;"{% endif %}>
+    <div class="control-card blue-card" id="beratung_alle_sektionen" {% if ["MVBE", "MVZH"].includes(frappe.boot.default_sektion) && !frappe.user.has_role("System Manager") %} style="display: none;"{% endif %}>
         <center>
             <i class="fa fa-calendar-check-o blue-icon"></i>
             <p>{{ __("Beratung") }}</p>
@@ -68,28 +68,28 @@
         </center>
     </div>
 
-    <div class="control-card blue-card" id="rsvmitglied" {% if frappe.boot.default_sektion != "MVZH" %} style="display: none;"{% endif %}>
+    <div class="control-card blue-card" id="rsvmitglied" {% if frappe.boot.default_sektion != "MVZH" && !frappe.user.has_role("System Manager") %} style="display: none;"{% endif %}>
         <center>
             <i class="fa fa-briefcase blue-icon"></i>
             <p>{{ __("RSV") }}</p>
         </center>
     </div>
 
-    <div class="control-card blue-card" id="mandat" {% if frappe.boot.default_sektion != "MVBE" %} style="display: none;"{% endif %}>
+    <div class="control-card blue-card" id="mandat" {% if frappe.boot.default_sektion != "MVBE" && !frappe.user.has_role("System Manager") %} style="display: none;"{% endif %}>
         <center>
             <i class="fa fa-briefcase blue-icon"></i>
             <p>{{ __("Mandate") }}</p>
         </center>
     </div>
 
-    <div class="control-card blue-card" id="solifonds" {% if frappe.boot.default_sektion != "MVBE" || !frappe.user.has_role(["MV_Solifonds_GL", "MV_Solifonds_Vorpruefung"]) %} style="display: none;"{% endif %}>
+    <div class="control-card blue-card" id="solifonds" {% if (frappe.boot.default_sektion != "MVBE" && !frappe.user.has_role("System Manager")) || !frappe.user.has_role(["MV_Solifonds_GL", "MV_Solifonds_Vorpruefung"]) %} style="display: none;"{% endif %}>
         <center>
             <i class="fa fa-balance-scale blue-icon"></i>
             <p>{{ __("Solifonds") }}</p>
         </center>
     </div>
 
-    <div class="control-card blue-card" id="siedlungsfaelle" {% if frappe.boot.default_sektion != "MVZH" %} style="display: none;"{% endif %}>
+    <div class="control-card blue-card" id="siedlungsfaelle" {% if frappe.boot.default_sektion != "MVZH" && !frappe.user.has_role("System Manager") %} style="display: none;"{% endif %}>
         <center>
             <i class="fa fa-cubes blue-icon"></i>
             <p>{{ __("Siedlungsfälle") }}</p>
