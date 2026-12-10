@@ -200,6 +200,9 @@ doc_events = {
     "Address": {
         "on_update": "mvd.mvd.doctype.retouren.retouren.check_dates"
     },
+    "Contact": {
+        "on_trash": "mvd.mvd.utils.hook_utils.unlink_contact_communications"
+    },
     "Communication": {
         "after_insert": [
             "mvd.mvd.doctype.beratung.beratung.check_communication", 
