@@ -61,6 +61,7 @@
   "email_an_coop_senden",
   "zip_file",
   "zip_file_verschluesselt",
+  "download_token",
   "kostengutsprache",
   "kostengutsprache_datum",
   "section_workflow_helper",
@@ -441,6 +442,16 @@
    "read_only": 1
   },
   {
+   "fieldname": "download_token",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Download Token",
+   "no_copy": 1,
+   "print_hide": 1,
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
    "fieldname": "open_mitglied",
    "fieldtype": "Button",
    "label": "Zugeh\u00f6riges Mitglied \u00f6ffnen"
@@ -455,7 +466,7 @@
    "label": "Dringend"
   }
  ],
- "modified": "2026-11-26 15:03:51.969839",
+ "modified": "2026-12-10 09:00:00.000000",
  "modified_by": "Administrator",
  "module": "MVD",
  "name": "RSVMitglied",

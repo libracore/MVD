@@ -20,7 +20,7 @@ import io
 import os
 import zipfile
 import requests
-from urllib.parse import quote, unquote, urlparse
+from urllib.parse import unquote, urlparse
 from mvd.mvd.doctype.druckvorlage.druckvorlage import get_doc_from_ctx
 from html import escape
 from mvd.mvd.doctype.rsvmandat.rsvmandat import count_aktive_rsvmitglieder
@@ -303,6 +303,13 @@ class RSVMitglied(Document):
     
     def get_or_create_rsv_mandat(self, force_new_rsvmandat=0, for_lookup=False):
         return self.get_gruppenmandat(force_new_rsvmandat=force_new_rsvmandat, for_lookup=for_lookup)
+
+    def get_download_token(self):
+        # Token für den Login-Link in der Coop-Mail
+        # Bleibt pro RSVMitglied gleich, damit bereits verschickte Links gültig bleiben.
+        if not self.download_token:
+            self.db_set("download_token", frappe.generate_hash(length=32))
+        return self.download_token
 
     def get_rsvmitglied_zip_attachment(self):
         """
@@ -966,7 +973,7 @@ def get_coop_email_data(docname):
         zip_links.append(
             '<a href="{0}">Download der Anlagen als ZIP (Login)</a>'
             ' – für Vertrauensanwält:innen (Achtung: Man muss bereits im Libracore eingeloggt sein)'.format(
-                get_url("/api/method/mvd.www.va.meine_mandate.download_zip?mandat={0}".format(quote(doc.name, safe="")))
+                get_url("/api/method/mvd.www.va.meine_mandate.download_zip?token={0}".format(doc.get_download_token()))
             )
         )
 
