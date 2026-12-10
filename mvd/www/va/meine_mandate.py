@@ -322,9 +322,14 @@ def get_cards():
     return cards, detail_cards
 
 @frappe.whitelist()
-def download_zip(mandat):
+def download_zip(mandat=None, token=None):
     if frappe.session.user == "Guest":
         frappe.throw("Bitte melden Sie sich an, um die ZIP-Datei herunterzuladen.", frappe.PermissionError)
+
+    if token:
+        mandat = frappe.db.get_value("RSVMitglied", {"download_token": token}, "name")
+    if not mandat:
+        frappe.throw("Der Download-Link ist ungültig.", frappe.DoesNotExistError)
 
     m = frappe.get_doc("RSVMitglied", mandat)
     get_authorized_rsvmandat(m.rsvmandat)
