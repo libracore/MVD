@@ -511,3 +511,18 @@ def remove_file_from_nextcloud(file, event):
             if not remote_path:
                 return
         ncs.delete_file(remote_path)
+
+def unlink_contact_communications(contact, event):
+    """
+        #2311: E-Mails sollen das Löschen eines Kontakts nicht verhindern.
+        Alle anderen Verknüpfungen (Mitgliedschaft, Kunden, Rechnungen, ...) prüft Frappe
+        nach diesem Hook und bricht das Löschen gegebenenfalls ab.
+    """
+    frappe.db.sql("""
+        DELETE FROM `tabCommunication Link`
+        WHERE `link_doctype` = 'Contact'
+        AND `link_name` = %s
+        AND `parenttype` = 'Communication'""", (contact.name,))
+
+    # Cache der Adressvorschläge im E-Mail-Dialog, sonst wird die Adresse weiterhin vorgeschlagen
+    frappe.cache().delete_value("contacts")
