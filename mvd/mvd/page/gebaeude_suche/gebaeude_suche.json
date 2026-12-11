@@ -4,7 +4,7 @@
  "docstatus": 0,
  "doctype": "Page",
  "idx": 0,
- "modified": "2026-09-29 10:00:00.000000",
+ "modified": "2026-12-10 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "MVD",
  "name": "gebaeude-suche",
@@ -13,6 +13,9 @@
  "roles": [
   {
    "role": "System Manager"
+  },
+  {
+   "role": "MV_MA"
   }
  ],
  "script": null,
