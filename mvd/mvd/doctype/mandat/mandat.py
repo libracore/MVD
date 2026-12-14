@@ -85,6 +85,7 @@ class Mandat(Document):
         self.pruefe_visum()
         self.pruefe_beratung()
         self.pruefe_verknuepfung()
+        self.setze_sektion()
 
         if self.kontaktperson and "pool" in self.kontaktperson.lower():
             self.kontaktperson = None
@@ -114,6 +115,22 @@ class Mandat(Document):
             return
         if self.is_new() or frappe.db.get_value("Mandat", self.name, "beratung"):
             frappe.throw(frappe._("Ein Mandat braucht eine Beratung. Mandate bitte aus der Beratung erstellen (Knopf «Mandat»)."))
+
+    def setze_sektion(self):
+        # #2312: Kein Mandat ohne Sektion. create_mandat setzt sie, ein von Hand angelegtes Mandat («+» beim Mitglied,
+        # «Neu» in der Liste) hätte keine: Das Feld ist versteckt, und die Standard-Sektion des Users füllt es nicht.
+        # Neu: massgebend ist das Mitglied, sonst die Beratung. Bestehend: nur ergänzen, wenn sie fehlt.
+        if self.sektion_id and not self.is_new():
+            return
+        sektion = None
+        if self.mv_mitgliedschaft:
+            sektion = frappe.db.get_value("Mitgliedschaft", self.mv_mitgliedschaft, "sektion_id")
+        if not sektion and self.beratung:
+            sektion = frappe.db.get_value("Beratung", self.beratung, "sektion_id")
+        self.sektion_id = sektion or self.sektion_id
+        if not self.sektion_id and self.is_new() and not frappe.flags.in_patch:
+            frappe.throw(frappe._("Die Sektion konnte weder aus dem Mitglied noch aus der Beratung ermittelt werden. Ohne Sektion kann kein Mandat erstellt werden."),
+                title=frappe._("Sektion fehlt"))
 
     def pruefe_verknuepfung(self):
         # Mitglied und Beratung legt create_mandat fest; ändern darf sie danach nur System Manager.
