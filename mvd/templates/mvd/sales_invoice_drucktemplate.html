@@ -302,7 +302,19 @@
         {% if seite.referenzblock %}
             <div id='referenzblock'>
                 {% if sektion %}
-                    {{ _(sektion.default_ort, print_language) }}, {{ frappe.utils.get_datetime(doc.posting_date).strftime('%d.%m.%Y') }}<br><br>
+                    {% set druck_datum = doc.posting_date %}
+                    {% if doc.druckvorlage == 'MVD Lieferschein-MVD' %}
+                        <!-- Lieferschein: Datum "Bestellung erledigt", solange offen das aktuelle Datum -->
+                        {% set webshop_order = frappe.db.get_value("Webshop Order", {"sinv": doc.name}, ["bestellung_erledigt", "erledigt_am"], as_dict=True) %}
+                        {% if webshop_order %}
+                            {% if webshop_order.erledigt_am %}
+                                {% set druck_datum = webshop_order.erledigt_am %}
+                            {% elif not webshop_order.bestellung_erledigt %}
+                                {% set druck_datum = frappe.utils.nowdate() %}
+                            {% endif %}
+                        {% endif %}
+                    {% endif %}
+                    {{ _(sektion.default_ort, print_language) }}, {{ frappe.utils.get_datetime(druck_datum).strftime('%d.%m.%Y') }}<br><br>
                     {{ sektion.referenzblock }}
                 {% endif %}
             </div>
