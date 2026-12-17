@@ -11,7 +11,7 @@ import random
 import time
 from frappe.utils.data import add_days, today, getdate
 from mvd.mvd.doctype.camt_import.helpers import *
-from frappe.utils import cint
+from frappe.utils import cint, flt
 from mvd.mvd.doctype.camt_import.reset_protokoll import mit_protokoll, merke_vorzustand
 from mvd.mvd.doctype.camt_import.einlese_cache import einlese_cache, leere_einlese_cache
 from mvd.mvd.doctype.camt_import.fortschritt import melden as melde_fortschritt
@@ -277,6 +277,103 @@ def _zahlungen_einlesen(camt_file, camt_import, nachladen=False):
     frappe.db.commit()
     return
 
+def _weise_mitgliedschaft_hv_zu(pe, sinv_lookup_data, camt_import, double_payment_control):
+    """Einen eindeutigen Restbetrag der offenen Gegenrechnung desselben Jahres zuordnen."""
+    rechnung = frappe.db.get_value('Sales Invoice', sinv_lookup_data['sinv'], [
+        'name', 'docstatus', 'ist_mitgliedschaftsrechnung', 'ist_hv_rechnung',
+        'mv_mitgliedschaft', 'mitgliedschafts_jahr', 'customer', 'company',
+        'sektion_id', 'rechnungs_bankkonto', 'currency', 'debit_to'
+    ], as_dict=True)
+    if (not rechnung or rechnung.docstatus != 1 or not rechnung.mv_mitgliedschaft
+            or not rechnung.mitgliedschafts_jahr
+            or bool(rechnung.ist_mitgliedschaftsrechnung) == bool(rechnung.ist_hv_rechnung)):
+        return False
+
+    camt = frappe.get_doc('CAMT Import', camt_import)
+    restbetrag = flt(pe.received_amount - sinv_lookup_data['outstanding_amount'], 2)
+    if (restbetrag <= 0 or flt(pe.paid_amount, 2) != flt(pe.received_amount, 2)
+            or rechnung.currency != pe.paid_to_account_currency
+            or get_matching_abweichung(rechnung, camt)):
+        return False
+
+    # Auch fakultative HV-Rechnungen berücksichtigen, bevor sie in eine SINV umgewandelt werden.
+    query = """SELECT name, 'Sales Invoice' AS doctype, outstanding_amount AS betrag,
+            customer, company, sektion_id, rechnungs_bankkonto, currency, debit_to
+        FROM `tabSales Invoice`
+        WHERE docstatus = 1 AND outstanding_amount = %s
+        AND mv_mitgliedschaft = %s AND mitgliedschafts_jahr = %s
+        AND ist_mitgliedschaftsrechnung = %s AND ist_hv_rechnung = %s
+        AND name != %s"""
+    values = (restbetrag, rechnung.mv_mitgliedschaft, rechnung.mitgliedschafts_jahr,
+        int(bool(rechnung.ist_hv_rechnung)), int(bool(rechnung.ist_mitgliedschaftsrechnung)), rechnung.name)
+    if rechnung.ist_mitgliedschaftsrechnung:
+        query += """ UNION ALL
+            SELECT name, 'Fakultative Rechnung' AS doctype, betrag,
+                NULL AS customer, company, sektion_id, rechnungs_bankkonto,
+                NULL AS currency, NULL AS debit_to
+            FROM `tabFakultative Rechnung`
+            WHERE docstatus = 1 AND status = 'Unpaid' AND typ = 'HV'
+            AND betrag = %s AND mv_mitgliedschaft = %s AND bezugsjahr = %s"""
+        values += (restbetrag, rechnung.mv_mitgliedschaft, rechnung.mitgliedschafts_jahr)
+    kandidaten = frappe.db.sql(query, values, as_dict=True)
+    if not kandidaten:
+        return False
+
+    # Entwürfe aus früheren Zuordnungsläufen sind im offenen Rechnungsbetrag noch nicht abgezogen.
+    namen = [rechnung.name] + [row.name for row in kandidaten if row.doctype == 'Sales Invoice']
+    reserviert = dict(frappe.db.sql("""SELECT ref.reference_name, SUM(ref.allocated_amount)
+        FROM `tabPayment Entry Reference` ref
+        INNER JOIN `tabPayment Entry` pe ON pe.name = ref.parent
+        WHERE ref.parenttype = 'Payment Entry' AND ref.reference_doctype = 'Sales Invoice'
+        AND pe.docstatus = 0 AND pe.name != %s
+        AND ref.reference_name IN ({0})
+        GROUP BY ref.reference_name""".format(', '.join(['%s'] * len(namen))), tuple([pe.name] + namen)))
+    if flt(reserviert.get(rechnung.name)) > 0:
+        return False
+
+    passende = []
+    for kandidat in kandidaten:
+        if get_matching_abweichung(kandidat, camt):
+            continue
+        if kandidat.doctype == 'Sales Invoice':
+            if (kandidat.customer != rechnung.customer or kandidat.currency != rechnung.currency
+                    or kandidat.debit_to != rechnung.debit_to
+                    or flt(reserviert.get(kandidat.name)) > 0
+                    or flt(double_payment_control.get(kandidat.name)) > 0):
+                continue
+        passende.append(kandidat)
+    if len(passende) != 1:
+        return False
+
+    gegenrechnung = passende[0]
+    if gegenrechnung.doctype == 'Fakultative Rechnung':
+        # Die Umwandlung verwendet den aktuellen Rechnungskunden und die Konten der Mitgliedschaft.
+        mitgliedschaft = frappe.get_doc('Mitgliedschaft', rechnung.mv_mitgliedschaft)
+        company = frappe.get_cached_doc('Company', rechnung.company)
+        if ((mitgliedschaft.rg_kunde or mitgliedschaft.kunde_mitglied) != rechnung.customer
+                or mitgliedschaft.sektion_id != rechnung.sektion_id
+                or company.default_currency != rechnung.currency
+                or company.default_receivable_account != rechnung.debit_to):
+            return False
+        daten = create_unpaid_sinv(gegenrechnung.name, restbetrag, camt_import=camt, commit=False)
+        if not daten or daten.get('matching_abweichungen'):
+            return False
+        if flt(daten['outstanding_amount'], 2) != restbetrag:
+            frappe.throw('Der offene Betrag der erzeugten HV-Rechnung stimmt nicht mit dem Zahlungsrest überein. Bitte prüfen Sie die Zahlung manuell.')
+        gegenrechnung_name = daten['sinv']
+    else:
+        gegenrechnung_name = gegenrechnung.name
+
+    pe.references[-1].allocated_amount = sinv_lookup_data['outstanding_amount']
+    row = pe.append('references', {})
+    row.reference_doctype = 'Sales Invoice'
+    row.reference_name = gegenrechnung_name
+    row.allocated_amount = restbetrag
+    pe.camt_status = 'Rechnungs Match'
+    double_payment_control[rechnung.name] = sinv_lookup_data['outstanding_amount']
+    double_payment_control[gegenrechnung_name] = restbetrag
+    return True
+
 def weise_rechnung_zu(pe, sinv_lookup_data, camt_import, double_payment_control, ignore_permissions=True):
     received_amount = pe.received_amount
     pe.party = sinv_lookup_data.get('customer')
@@ -320,7 +417,11 @@ def weise_rechnung_zu(pe, sinv_lookup_data, camt_import, double_payment_control,
                 # Trotz gefundener Mahnung inkl. Mahngebühren überbezahlt
                 offene_mahnung = False
 
-        if not offene_mahnung:
+        gegenrechnung_zugewiesen = False
+        if not offene_mahnung and not double_payment:
+            gegenrechnung_zugewiesen = _weise_mitgliedschaft_hv_zu(pe, sinv_lookup_data, camt_import, double_payment_control)
+
+        if not offene_mahnung and not gegenrechnung_zugewiesen:
             if not double_payment:
                 pe.camt_status = 'Überbezahlt'
                 row.allocated_amount = sinv_lookup_data.get('outstanding_amount')
