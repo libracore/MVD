@@ -592,6 +592,9 @@ def get_eigene_va(beratung):
     andere (z. B. eine Assistenz) daran hängen, wie bei den Rechten (mandat_permissions.get_va_kontaktpersonen).
     Nicht massgebend: die Berater*in der Beratung. Pool-Kontaktpersonen (dort stehen alle) zählen nie, ebenso
     deaktivierte und solche einer anderen Sektion als die Beratung."""
+    # Nur für lesbare Beratungen – sonst liesse sich ausprobieren, welche Beratung zur eigenen Sektion gehört
+    if not frappe.has_permission("Beratung", "read", doc=beratung):
+        frappe.throw(frappe._("Keine Berechtigung für diese Beratung."), frappe.PermissionError)
     sektion = frappe.db.get_value("Beratung", beratung, "sektion_id")
     kontaktpersonen = frappe.db.sql_list("""
         SELECT DISTINCT `kp`.`name`
