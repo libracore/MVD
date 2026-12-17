@@ -12,6 +12,7 @@ from frappe.utils import cint
 from frappe import _
 from datetime import datetime
 from mvd.mvd.utils import make_api_log
+from mvd.mvd.utils.mail_drafts import clean_email
 from mvd.mvd.doctype.mitgliedschaft.utils import get_anredekonvention_kunde
 from frappe.utils.background_jobs import enqueue
 from mvd.mvd.utils.nextcloud import new_beratung as create_nextcloud_beratungs_folder
@@ -20,6 +21,9 @@ from mvd.mvd.utils.nextcloud import changed_mitglied_in_beratung as move_folder_
 
 class Beratung(Document):
     def validate(self):
+        # unsichtbare Zeichen entfernen, bevor die Adresse weiterverwendet wird (email_id, Mitgliedersuche)
+        self.raised_by = clean_email(self.raised_by)
+        
         # keine Termine wenn weder Mitglied noch Faktura-Kunde, oder wenn Status = 'Nicht-Mitglied-Abgewiesen'
         if len(self.termin) > 0:
             if (not self.mv_mitgliedschaft and not self.faktura_kunde) or self.status == 'Nicht-Mitglied-Abgewiesen':

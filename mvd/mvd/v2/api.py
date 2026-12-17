@@ -430,7 +430,7 @@ def create_beratung(**args):
             
             if 'email' in args and args['email']:
                 # Eingangsbestätigung an Mitglied
-                send_confirmation_mail(args['mitglied_id'], new_ber.name, notiz, raised_by=args['email'], sektion=sektion)
+                send_confirmation_mail(args['mitglied_id'], new_ber.name, notiz, raised_by=new_ber.raised_by, sektion=sektion)
             
             legacy_mode = cint(frappe.db.get_value("Sektion", sektion, 'legacy_mode'))
             if legacy_mode > 0 and trigger_api == 1:
