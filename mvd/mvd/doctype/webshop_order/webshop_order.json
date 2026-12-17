@@ -5,6 +5,7 @@
  "engine": "InnoDB",
  "field_order": [
   "bestellung_erledigt",
+  "erledigt_am",
   "section_stammdaten",
   "mv_mitgliedschaft",
   "adressblock",
@@ -308,6 +309,13 @@
    "label": "Bestellung erledigt"
   },
   {
+   "depends_on": "bestellung_erledigt",
+   "fieldname": "erledigt_am",
+   "fieldtype": "Date",
+   "label": "Erledigt am",
+   "read_only": 1
+  },
+  {
    "default": "0",
    "fieldname": "enthaelt_download",
    "fieldtype": "Check",
@@ -324,7 +332,7 @@
    "label": "Nur Downloads"
   }
  ],
- "modified": "2026-03-16 10:22:03.630892",
+ "modified": "2026-12-17 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "MVD",
  "name": "Webshop Order",

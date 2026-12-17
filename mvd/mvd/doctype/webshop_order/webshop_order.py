@@ -226,6 +226,13 @@ class WebshopOrder(Document):
                     "Webshop Order V2; Validation Failed",
                 )
 
+        # Datum für den Lieferschein-Druck
+        if cint(self.bestellung_erledigt) == 1:
+            if not self.erledigt_am:
+                self.erledigt_am = today()
+        else:
+            self.erledigt_am = None
+
     
     def after_insert(self):
         if self.v2 != 1 or self.abweichende_rechnungsadresse:
