@@ -225,3 +225,79 @@ def get_siedlungsadressen_html(siedlung):
         {rows}
         </div>
     """.format(rows="".join(rows))
+
+def get_empfaenger(siedlungsfall):
+    """Aktive Mitgliedschaften des Siedlungsfalls als Empfänger*innen (#2320).
+
+    Liest serverseitig aus dem gespeicherten Fall, prüft Rolle und Leserecht und
+    filtert nochmals auf die Sektion des Falls und ohne Status «Inaktiv».
+    Gibt (fall, empfaenger) zurück.
+    """
+    if "MV_MA" not in frappe.get_roles():
+        frappe.throw("Sie haben keine Berechtigung zur Ausführung dieser Aktion.", frappe.PermissionError)
+
+    fall = frappe.get_doc("Siedlungsfall", siedlungsfall)
+    if not frappe.has_permission("Siedlungsfall", "read", fall):
+        frappe.throw("Sie haben keine Berechtigung zur Ausführung dieser Aktion.", frappe.PermissionError)
+
+    mitgliedschaften = [row.mv_mitgliedschaft for row in fall.mitgliedschaften if row.mv_mitgliedschaft]
+    if not mitgliedschaften or not fall.sektion_id:
+        frappe.throw("Dieser Siedlungsfall hat keine Mitgliedschaften.")
+
+    empfaenger = frappe.db.sql(
+        """
+            SELECT DISTINCT
+                `name` AS `mv_mitgliedschaft`,
+                `mitglied_nr`,
+                `vorname_1` AS `vorname`,
+                `nachname_1` AS `nachname`,
+                `e_mail_1` AS `email`,
+                CASE
+                    WHEN IFNULL(`e_mail_1`, '') NOT IN ('', 'None') THEN 'Open'
+                    ELSE 'E-Mail missing'
+                END AS `status`
+            FROM `tabMitgliedschaft`
+            WHERE `name` IN %(mitgliedschaften)s
+            AND `sektion_id` = %(sektion)s
+            AND `status_c` != 'Inaktiv'
+            ORDER BY `nachname_1`, `vorname_1`
+        """,
+        {"mitgliedschaften": tuple(mitgliedschaften), "sektion": fall.sektion_id},
+        as_dict=True
+    )
+    if not empfaenger:
+        frappe.throw("Dieser Siedlungsfall hat keine aktiven Mitgliedschaften.")
+
+    return fall, empfaenger
+
+@frappe.whitelist()
+def create_serien_email(siedlungsfall):
+    """Serien Email mit den Mitgliedschaften des Siedlungsfalls als Empfänger*innen anlegen (#2320)."""
+    fall, empfaenger = get_empfaenger(siedlungsfall)
+
+    serien_email = frappe.get_doc({
+        "doctype": "Serien Email",
+        "sektion_id": fall.sektion_id,
+        "title": "Siedlungsfall {0} – {1}".format(fall.name, frappe.utils.now().split(".")[0]),
+        "empfaenger": empfaenger
+    })
+    serien_email.flags.ignore_validate = True
+    serien_email.insert(ignore_permissions=True)
+    return serien_email.name
+
+@frappe.whitelist()
+def get_email_adressen(siedlungsfall):
+    """E-Mail-Adressen der Mitgliedschaften des Siedlungsfalls (für BCC) plus Mitgliedschaften ohne Adresse (#2320)."""
+    fall, empfaenger = get_empfaenger(siedlungsfall)
+
+    adressen = []
+    ohne_email = []
+    for e in empfaenger:
+        if e.status == 'Open':
+            email = e.email.strip()
+            if email.lower() not in [a.lower() for a in adressen]:
+                adressen.append(email)
+        else:
+            ohne_email.append("{0} {1} {2}".format(e.mitglied_nr or "", e.vorname or "", e.nachname or "").strip())
+
+    return {"adressen": adressen, "ohne_email": ohne_email}
