@@ -6,10 +6,24 @@ from __future__ import unicode_literals
 
 import hashlib
 import json
+import re
 
 import frappe
 from frappe import _
 from frappe.utils import add_days, now_datetime
+
+# Unsichtbare Zeichen (u.a. Steuerzeichen für die Schreibrichtung), welche beim Kopieren von Adressen mitkommen können
+UNSICHTBARE_ZEICHEN = re.compile('[\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]')
+
+
+def clean_email(value):
+    """
+        Entfernt unsichtbare Zeichen aus einer oder mehreren (kommagetrennten) E-Mail-Adressen.
+        Frappe erachtet solche Adressen sonst als ungültig und das Mail bleibt in der Email Queue hängen.
+    """
+    if not value:
+        return value
+    return UNSICHTBARE_ZEICHEN.sub('', value).replace('\u00a0', ' ').strip()
 
 
 def draft_name(doctype_reference, docname, user):
@@ -116,6 +130,9 @@ def send_mail(doctype=None, name=None, content=None, subject=None, sender=None,
             frappe.throw(_('Ungültiger E-Mail-Versandkontext.'))
         frappe.get_doc(doctype, name).check_permission('write')
     
+    # Die Prüfung auf ungültige Adressen erfolgt in make() (Communication.validate)
+    recipients, cc, bcc = clean_email(recipients), clean_email(cc), clean_email(bcc)
+
     result = make(doctype=doctype, name=name, content=content, subject=subject,
                   sender=sender, sender_full_name=sender_full_name, recipients=recipients,
                   print_html=print_html, print_format=print_format, attachments=attachments,
