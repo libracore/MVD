@@ -16,7 +16,8 @@ class Siedlungsfall(Document):
             self.creation_date = today()
     
     def get_mitgliedschaften(self, manually=False):
-        if not self.siedlung: return
+        # Nur Mitgliedschaften der eigenen Sektion laden (#2319)
+        if not self.siedlung or not self.sektion_id: return
 
         if manually: self.mitgliedschaften = []
 
@@ -24,8 +25,10 @@ class Siedlungsfall(Document):
             """
                 SELECT `adr_egaid`
                 FROM `tabZugehoerige Gebaeude`
-                WHERE `parent` = '{siedlung}'
-            """.format(siedlung=self.siedlung),
+                WHERE `parent` = %(siedlung)s
+                AND IFNULL(`adr_egaid`, '') != ''
+            """,
+            {"siedlung": self.siedlung},
             as_dict=True
         )
 
@@ -39,8 +42,11 @@ class Siedlungsfall(Document):
                         `vorname_1`,
                         `nachname_1`
                     FROM `tabMitgliedschaft`
-                    WHERE `adr_egaid` = '{adr_egaid}'
-                """.format(adr_egaid=affected_adr_egaid.adr_egaid),
+                    WHERE `adr_egaid` = %(adr_egaid)s
+                    AND `sektion_id` = %(sektion)s
+                    AND `status_c` != 'Inaktiv'
+                """,
+                {"adr_egaid": affected_adr_egaid.adr_egaid, "sektion": self.sektion_id},
                 as_dict=True
             )
 
