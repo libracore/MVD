@@ -48,9 +48,9 @@ frappe.mvd.mandat.erstellen = function(frm) {
         return;
     }
 
-    // Eigene Vertrauensanwält*in (Termin Kontaktperson) der angemeldeten Person ermitteln
+    // Eigene Vertrauensanwält*in (Termin Kontaktperson) der angemeldeten Person ermitteln (#2315: nur VAs, Pool zählt nicht)
     frappe.call({
-        method: "mvd.mvd.doctype.beratung.beratung.uebernahme",
+        method: "mvd.mvd.doctype.mandat.mandat.get_eigene_va",
         args: {
             'beratung': frm.doc.name
         },
@@ -99,18 +99,11 @@ frappe.mvd.mandat.erstellen_dialog = function(frm, eigene_va, themen, sprache) {
             {'fieldname': 'beratungskategorie_2', 'fieldtype': 'Link', 'label': '(2) Beratungskategorie', 'options': 'Beratungskategorie', 'depends_on': 'eval:doc.beratungskategorie',
              'change': () => d.refresh_dependency()},
             {'fieldname': 'beratungskategorie_3', 'fieldtype': 'Link', 'label': '(3) Beratungskategorie', 'options': 'Beratungskategorie', 'depends_on': 'eval:doc.beratungskategorie_2'},
+            // #2315: «Ich übernehme» nur für VAs (Server prüft in create_mandat zusätzlich)
             {'fieldname': 'uebernahme', 'fieldtype': 'Select', 'label': 'Übernahme', 'reqd': 1,
-             'options': ['', frappe.mvd.mandat.UEBERNEHMEN, frappe.mvd.mandat.NICHT_UEBERNEHMEN].join('\n'), 'default': uebernahme_default,
-             'change': function() {
-                if (d.get_value('uebernahme') == frappe.mvd.mandat.UEBERNEHMEN && !eigene_va) {
-                    d.set_value('uebernahme', frappe.mvd.mandat.NICHT_UEBERNEHMEN);
-                    frappe.msgprint({
-                        title: __('Keine Vertrauensanwält*in'),
-                        indicator: 'red',
-                        message: __('Sie sind keiner Vertrauensanwält*in zugeordnet und können das Mandat darum nicht selbst übernehmen.')
-                    });
-                }
-             }
+             'options': (eigene_va ? ['', frappe.mvd.mandat.UEBERNEHMEN, frappe.mvd.mandat.NICHT_UEBERNEHMEN]
+                 : [frappe.mvd.mandat.NICHT_UEBERNEHMEN]).join('\n'), 'default': uebernahme_default,
+             'description': eigene_va ? '' : __('Du bist in Libracore nicht als Vertrauensanwält*in erfasst und kannst das Mandat darum nicht selbst übernehmen.')
             },
             {'fieldname': 'seki_hinweis', 'fieldtype': 'HTML', 'options': '<p class="text-muted">Das Sekretariat bemüht sich um eine geeignete VA.</p>', 'depends_on': `eval:doc.uebernahme=="${frappe.mvd.mandat.NICHT_UEBERNEHMEN}"`},
             {'fieldname': 'sprache', 'fieldtype': 'Select', 'label': 'Verfahrenssprache', 'options': ['', 'de', 'fr'].join('\n'), 'default': sprache || '',
