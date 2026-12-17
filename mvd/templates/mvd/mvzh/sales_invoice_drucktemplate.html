@@ -440,6 +440,7 @@
                         min-height: 110mm !important;
                         max-height: 110mm !important;
                     {% else %}
+                        {% if seite.adressblock or seite.referenzblock %}
                             {% if seite.seitenzahlen %}
                                 min-height: 88mm !important;
                                 max-height: 88mm !important;
