@@ -184,7 +184,6 @@ class Mandat(Document):
 @frappe.whitelist()
 def create_mandat(beratung, berater_in=None, typ=None, bemerkung=None, persoenliche_bemerkung=None, beratungskategorien=None,
                   fall_verfolgen=0, solifonds_art=None, solifonds_begruendung=None, kriterien=None, sprache=None):
-    from mvd.mvd.doctype.beratung.beratung import uebernahme
 
     if "MV_Mandat" not in frappe.get_roles():
         frappe.throw(frappe._("Keine Berechtigung zum Erstellen von Mandaten."), frappe.PermissionError)
@@ -206,7 +205,11 @@ def create_mandat(beratung, berater_in=None, typ=None, bemerkung=None, persoenli
         frappe.throw(frappe._("Bitte zuerst in der Beratung die Beratungskategorie setzen und speichern."))
 
     # Persönliche Bemerkung darf nur die VA selbst setzen
-    if persoenliche_bemerkung and (not berater_in or berater_in != uebernahme(beratung.name, frappe.session.user)):
+    # #2315: Selbst übernehmen darf nur, wer VA ist – und nur die eigene VA eintragen
+    if berater_in and berater_in != get_eigene_va(beratung.name):
+        frappe.throw(frappe._("Du bist in Libracore nicht als Vertrauensanwält*in erfasst und kannst das Mandat darum nicht selbst übernehmen."),
+            title=frappe._("Keine Vertrauensanwält*in"))
+    if persoenliche_bemerkung and not berater_in:
         frappe.throw(frappe._("Eine persönliche Bemerkung kann nur erfassen, wer das Mandat selbst übernimmt."))
 
     mandat = frappe.new_doc("Mandat")
@@ -581,6 +584,35 @@ def sprachname(sprache):
     if not sprache:
         return ""
     return SPRACHNAMEN.get(sprache) or frappe.db.get_value("Language", sprache, "language_name") or sprache
+
+@frappe.whitelist()
+def get_eigene_va(beratung):
+    """#2315: Kontaktperson, mit der die angemeldete Person ein Mandat selbst übernimmt; None, wenn sie keine VA ist.
+    VA ist, wer an einer Kontaktperson mit «Ist Vertrauensanwält*in» hängt – egal auf welcher Zeile und ob noch
+    andere (z. B. eine Assistenz) daran hängen, wie bei den Rechten (mandat_permissions.get_va_kontaktpersonen).
+    Nicht massgebend: die Berater*in der Beratung. Pool-Kontaktpersonen (dort stehen alle) zählen nie, ebenso
+    deaktivierte und solche einer anderen Sektion als die Beratung."""
+    # Nur für lesbare Beratungen – sonst liesse sich ausprobieren, welche Beratung zur eigenen Sektion gehört
+    if not frappe.has_permission("Beratung", "read", doc=beratung):
+        frappe.throw(frappe._("Keine Berechtigung für diese Beratung."), frappe.PermissionError)
+    sektion = frappe.db.get_value("Beratung", beratung, "sektion_id")
+    kontaktpersonen = frappe.db.sql_list("""
+        SELECT DISTINCT `kp`.`name`
+        FROM `tabTermin Kontaktperson` AS `kp`
+        JOIN `tabTermin Kontaktperson Multi User` AS `mu`
+            ON `mu`.`parent` = `kp`.`name` AND `mu`.`parenttype` = 'Termin Kontaktperson'
+        WHERE `mu`.`user` = %(user)s
+          AND `kp`.`ist_vertrauensanwaeltin` = 1
+          AND IFNULL(`kp`.`disabled`, 0) = 0
+          AND `kp`.`name` NOT LIKE '%%pool%%'
+          AND IFNULL(`kp`.`sektion_id`, '') = %(sektion)s
+        ORDER BY `kp`.`name`
+    """, {"user": frappe.session.user, "sektion": sektion or ""})
+    # nur Kontaktpersonen, die der User selbst lesen darf (sonst sperrt er sich aus dem Mandat aus)
+    for kp in kontaktpersonen:
+        if frappe.has_permission("Termin Kontaktperson", "read", doc=kp):
+            return kp
+    return None
 
 @frappe.whitelist()
 def get_mitglied_sprache(beratung):
