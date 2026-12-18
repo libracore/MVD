@@ -310,8 +310,23 @@
                         min-height: 110mm !important;
                         max-height: 110mm !important;
                     {% else %}
-                        min-height: 40mm !important;
-                        max-height: 40mm !important;
+                        {% if seite.adressblock or seite.referenzblock %}
+                            {% if seite.seitenzahlen %}
+                                min-height: 88mm !important;
+                                max-height: 88mm !important;
+                            {% else %}
+                                min-height: 90mm !important;
+                                max-height: 90mm !important;
+                            {% endif %}
+                        {% else %}
+                            {% if seite.seitenzahlen %}
+                                min-height: 132.5mm !important;
+                                max-height: 132.5mm !important;
+                            {% else %}
+                                min-height: 135mm !important;
+                                max-height: 135mm !important;
+                            {% endif %}
+                        {% endif %}
                     {% endif %}
                 {% else %}
                     {% if not seite.einzahlungsschein %}
