@@ -949,11 +949,12 @@ def get_coop_email_data(docname):
     if not template_bestaetigung_rsv_name:
         frappe.throw("Kein Template für RSV Bestätigung hinterlegt.")
 
-    # Zusatzzeile für KGM & GGM vorbereiten
+    # Zusatzzeile für KGM & GGM: vorerst weggelassen (#2322) – zählt auch Mitglieder,
+    # die sich nie mehr gemeldet haben, und verwirrt darum die VAs
     anzahl_info_html = ""
-    if rsvmandat.typ in ('KGM', 'GGM'):
-        anzahl_mitglieder = count_aktive_rsvmitglieder(doc.rsvmandat)
-        anzahl_info_html = "<br><p><strong>Anzahl RSV-Mitglieder im Mandat:</strong> {0}</p>".format(anzahl_mitglieder)
+    # if rsvmandat.typ in ('KGM', 'GGM'):
+    #     anzahl_mitglieder = count_aktive_rsvmitglieder(doc.rsvmandat)
+    #     anzahl_info_html = "<br><p><strong>Anzahl RSV-Mitglieder im Mandat:</strong> {0}</p>".format(anzahl_mitglieder)
         
     template_bestaetigung_rsv = get_email_template(template_bestaetigung_rsv_name, {"doc": doc})
     

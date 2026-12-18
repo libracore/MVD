@@ -103,3 +103,54 @@ def send_mail_to(email, betreff, message, mv_mitgliedschaft, sektion):
         # Mail konnte nicht erstellt werden. Error-log und Überspringen...
         frappe.log_error("{0}\n\n{1}".format(err, frappe.utils.get_traceback() or ''), 'Serien Email Queue Error')
         return False
+
+@frappe.whitelist()
+def send_test_mail(serien_email, email, mv_mitgliedschaft=None):
+    """Test-E-Mail des (gespeicherten) Serien-E-Mail-Datensatzes an eine frei wählbare Adresse senden.
+
+    Platzhalter werden mit den Daten von mv_mitgliedschaft (Standard: erste*r Empfänger*in) ersetzt.
+    Es wird keine Communication an der Mitgliedschaft angelegt.
+    """
+    sm = frappe.get_doc("Serien Email", serien_email)
+    if not frappe.has_permission("Serien Email", "write", sm):
+        frappe.throw("Sie haben keine Berechtigung zur Ausführung dieser Aktion.", frappe.PermissionError)
+
+    email = (email or "").strip()
+    if not frappe.utils.validate_email_address(email):
+        frappe.throw("Bitte eine gültige E-Mail-Adresse angeben.")
+    if not sm.betreff or not sm.text:
+        frappe.throw("Bitte zuerst Betreff und Text erfassen und speichern.")
+
+    if not mv_mitgliedschaft and sm.empfaenger:
+        mv_mitgliedschaft = sm.empfaenger[0].mv_mitgliedschaft
+    message = replace_mv_keywords(sm.text, mv_mitgliedschaft) if mv_mitgliedschaft else sm.text
+
+    absender = frappe.get_value("Sektion", sm.sektion_id, "serien_email_absender_adresse")
+    sendmail(
+        recipients=[email],
+        sender=absender,
+        reply_to=absender,
+        subject="[TEST] {0}".format(sm.betreff),
+        message=message,
+        delayed=False,
+        reference_doctype="Serien Email",
+        reference_name=sm.name,
+        template='mahnung',
+        args={
+            "message": message,
+            "footer": frappe.get_value("Sektion", sm.sektion_id, "serien_email_footer")
+        },
+        print_letterhead=False
+    )
+    return email
+
+@frappe.whitelist()
+def get_absender(sektion_id):
+    """Absender (Name und Adresse) der Serien-E-Mails einer Sektion, zur Anzeige im Formular."""
+    if not frappe.has_permission("Serien Email", "read"):
+        frappe.throw("Sie haben keine Berechtigung zur Ausführung dieser Aktion.", frappe.PermissionError)
+    absender = frappe.get_value("Sektion", sektion_id, ["serien_email_absender_name", "serien_email_absender_adresse"], as_dict=True) or {}
+    return {
+        "name": absender.get("serien_email_absender_name") or "",
+        "adresse": absender.get("serien_email_absender_adresse") or ""
+    }
