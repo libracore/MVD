@@ -27,7 +27,7 @@ from mvd.mvd.doctype.mitgliedschaft.utils import get_anredekonvention, get_adres
                                                 get_naechstes_jahr_geschuldet, mahnstopp, create_korrespondenz, \
                                                 sp_updater, get_sektion_code, create_web_login_user
 from mvd.mvd.doctype.mitgliedschaft.kontakt_handling import create_kontakt, update_kontakt
-from mvd.mvd.doctype.mitgliedschaft.finance_utils import set_max_reminder_level, check_folgejahr_regelung
+from mvd.mvd.doctype.mitgliedschaft.finance_utils import set_max_reminder_level, check_folgejahr_regelung, kuendigung_rechnungen_abbrechen
 from mvd.mvd.doctype.mitgliedschaft.process_utils.update_zahlungsdaten import get_ampelfarbe
 from frappe.utils.background_jobs import enqueue
 from mvd.mvd.utils import is_job_already_running, rg_massenlauf_log
@@ -2186,6 +2186,8 @@ def create_mitgliedschaftsrechnung(
 
 @frappe.whitelist()
 def make_kuendigungs_prozess(mitgliedschaft,kuendigung_am, datum_kuendigung, massenlauf, druckvorlage, grund='Ohne Begründung'):
+    if "MV_MA" not in frappe.get_roles():
+        frappe.throw("Sie haben keine Berechtigung zur Ausführung dieser Aktion.", frappe.PermissionError)
     # erfassung Kündigung
     mitgliedschaft = frappe.get_doc("Mitgliedschaft", mitgliedschaft)
     mitgliedschaft.kuendigung = datum_kuendigung
@@ -2213,6 +2215,11 @@ def make_kuendigungs_prozess(mitgliedschaft,kuendigung_am, datum_kuendigung, mas
         mitgliedschaft.kuendigung_verarbeiten = 1
     mitgliedschaft.letzte_bearbeitung_von = 'User'
     mitgliedschaft.save(ignore_permissions=True)
+    frappe.db.commit()
+    
+    # offene Rechnungen der Folgejahre abbrechen (#2321), vor der Erstellung des PDFs,
+    # damit die Kündigungsbestätigung keinen Einzahlungsschein einer abgebrochenen Rechnung enthält
+    rechnungen = kuendigung_rechnungen_abbrechen(mitgliedschaft.name)
     
     # erstellung Kündigungs PDF
     output = PdfFileWriter()
@@ -2233,7 +2240,7 @@ def make_kuendigungs_prozess(mitgliedschaft,kuendigung_am, datum_kuendigung, mas
     
     _file.save(ignore_permissions=True)
     
-    return 'done'
+    return rechnungen
 
 # API (eingehend von Service-Platform)
 # -----------------------------------------------

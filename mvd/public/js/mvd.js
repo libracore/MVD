@@ -2386,6 +2386,7 @@ mvd_dialoge.erstelle_kuendigung = class ErstelleKuendigung {
         if (this.dialog.get_value('grund') == 'Andere Gründe') {
             _grund = this.dialog.get_value('grund') + ": " + this.dialog.get_value('abw_grund');
         }
+        var datum = this.dialog.get_value('datum');
         frappe.call({
             method: "mvd.mvd.doctype.mitgliedschaft.mitgliedschaft.make_kuendigungs_prozess",
             args:{
@@ -2402,7 +2403,15 @@ mvd_dialoge.erstelle_kuendigung = class ErstelleKuendigung {
             {
                 cur_frm.reload_doc();
                 cur_frm.timeline.insert_comment("Kündigung");
-                frappe.msgprint("Die Kündigung wurde per " + this.dialog.get_value('datum') + " erfasst.<br>Die Kündigungsbestätigung finden Sie in den Anhängen.");
+                var meldung = "Die Kündigung wurde per " + frappe.datetime.str_to_user(datum) + " erfasst.<br>Die Kündigungsbestätigung finden Sie in den Anhängen.";
+                var res = (r.message && r.message.abgebrochen) ? r.message : {'abgebrochen': [], 'nicht_abgebrochen': []};
+                if (res.abgebrochen.length > 0) {
+                    meldung += "<br><br>Abgebrochene Rechnungen: " + res.abgebrochen.map(frappe.utils.escape_html).join(', ');
+                }
+                if (res.nicht_abgebrochen.length > 0) {
+                    meldung += "<br><br><b>Nicht abgebrochen (bitte manuell prüfen):</b><br>" + res.nicht_abgebrochen.map(frappe.utils.escape_html).join('<br>');
+                }
+                frappe.msgprint(meldung, 'Kündigung');
             }
         });
     }

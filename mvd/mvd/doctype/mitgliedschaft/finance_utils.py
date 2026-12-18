@@ -315,3 +315,118 @@ def todesfall_rechnungen_abbrechen(mitgliedschaft):
         'abgebrochen': abgebrochen,
         'nicht_abgebrochen': nicht_abgebrochen
     }
+
+
+# Kündigung: offene Rechnungen der Folgejahre abbrechen (#2321)
+# -----------------------------------------------
+
+def _kuendigung_abbrechen(doctype, name, kommentar):
+    doc = frappe.get_doc(doctype, name)
+    if doc.docstatus != 1:
+        return False
+    # Prüfung ob bezahlt nochmals durchführen, da zB paralell ein CAMT-Import laufen könnte.
+    if doctype != 'Mahnung' and doc.status == 'Paid':
+        return False
+    # Berechtigung wurde in make_kuendigungs_prozess geprüft (MV_MA);
+    # MV_MA darf Mahnungen sonst nicht stornieren.
+    doc.flags.ignore_permissions = True
+    doc.cancel()
+    doc.add_comment('Comment', text=kommentar)
+    return True
+
+def kuendigung_rechnungen_abbrechen(mitgliedschaft):
+    '''
+        Bricht bei einer Kündigung alle offenen Rechnungen ab, welche ein Jahr nach dem Kündigungsjahr betreffen
+        (z.B. Kündigung per 31.12.2026 -> Mitgliedschaftsrechnung 2027 inkl. Mahnungen und HV-Rechnung 2027).
+        Teilweise bezahlte Mitgliedschaftsrechnungen werden nicht abgebrochen, sondern gemeldet.
+        Spenden (Fakultative Rechnungen ausser HV) werden nicht abgebrochen.
+    '''
+    mitgliedschaft = frappe.get_doc("Mitgliedschaft", mitgliedschaft)
+    if not mitgliedschaft.kuendigung:
+        return {'abgebrochen': [], 'nicht_abgebrochen': []}
+
+    kuendigungs_datum = getdate(mitgliedschaft.kuendigung)
+    kuendigungs_jahr = kuendigungs_datum.year
+    kommentar = 'Abgebrochen aufgrund Kündigung per {0}'.format(kuendigungs_datum.strftime("%d.%m.%Y"))
+
+    abgebrochen = []
+    nicht_abgebrochen = []
+
+    rechnungen = frappe.db.sql("""SELECT
+                                    `name`,
+                                    IF(`outstanding_amount` < IF(`rounding_adjustment` AND `rounded_total`, `rounded_total`, `grand_total`), 1, 0) AS `teilbezahlt`
+                                FROM `tabSales Invoice`
+                                WHERE `mv_mitgliedschaft` = %s
+                                AND `ist_mitgliedschaftsrechnung` = 1
+                                AND `mitgliedschafts_jahr` > %s
+                                AND `docstatus` = 1
+                                AND `status` != 'Paid'
+                                AND `outstanding_amount` > 0
+                                ORDER BY `posting_date`""", (mitgliedschaft.name, kuendigungs_jahr), as_dict=True)
+
+    for rechnung in rechnungen:
+        if rechnung.teilbezahlt:
+            nicht_abgebrochen.append("{0}: teilweise bezahlt".format(rechnung.name))
+            continue
+        try:
+            mahnungen = frappe.db.sql("""SELECT DISTINCT `parent`
+                                        FROM `tabMahnung Invoices`
+                                        WHERE `sales_invoice` = %s
+                                        AND `docstatus` = 1""", (rechnung.name,), as_dict=True)
+            for mahnung in mahnungen:
+                _kuendigung_abbrechen('Mahnung', mahnung.parent, kommentar)
+
+            # Verknüpfte HV-Rechnung vor der Ausgangsrechnung abbrechen,
+            # damit der before_cancel-Hook unlink_fr nichts mehr zu tun hat (dieser committet).
+            hv_frs = frappe.db.sql("""SELECT `name`
+                                    FROM `tabFakultative Rechnung`
+                                    WHERE `sales_invoice` = %s
+                                    AND `typ` = 'HV'
+                                    AND `docstatus` = 1
+                                    AND `status` != 'Paid'""", (rechnung.name,), as_dict=True)
+            hv_abgebrochen = []
+            for hv_fr in hv_frs:
+                if _kuendigung_abbrechen('Fakultative Rechnung', hv_fr.name, kommentar):
+                    hv_abgebrochen.append(hv_fr.name)
+
+            if _kuendigung_abbrechen('Sales Invoice', rechnung.name, kommentar):
+                abgebrochen.append(rechnung.name)
+            else:
+                nicht_abgebrochen.append("{0}: in der Zwischenzeit bezahlt".format(rechnung.name))
+            abgebrochen.extend(hv_abgebrochen)
+            frappe.db.commit()
+        except Exception as err:
+            frappe.db.rollback()
+            frappe.log_error(frappe.get_traceback(), "Kündigung: Rechnung {0} abbrechen".format(rechnung.name))
+            nicht_abgebrochen.append("{0}: {1}".format(rechnung.name, err))
+
+    # Übrige HV-Rechnungen der Folgejahre, welche mit keiner gültigen Ausgangsrechnung verknüpft sind
+    # (HV-Rechnungen zu nicht abgebrochenen, z.B. teilbezahlten Ausgangsrechnungen bleiben bestehen)
+    hv_frs = frappe.db.sql("""SELECT `fr`.`name`
+                            FROM `tabFakultative Rechnung` AS `fr`
+                            LEFT JOIN `tabSales Invoice` AS `sinv` ON `sinv`.`name` = `fr`.`sales_invoice` AND `sinv`.`docstatus` = 1
+                            WHERE `fr`.`mv_mitgliedschaft` = %s
+                            AND `fr`.`typ` = 'HV'
+                            AND `fr`.`bezugsjahr` > %s
+                            AND `fr`.`docstatus` = 1
+                            AND `fr`.`status` != 'Paid'
+                            AND `sinv`.`name` IS NULL""", (mitgliedschaft.name, kuendigungs_jahr), as_dict=True)
+    for hv_fr in hv_frs:
+        try:
+            if _kuendigung_abbrechen('Fakultative Rechnung', hv_fr.name, kommentar):
+                abgebrochen.append(hv_fr.name)
+            frappe.db.commit()
+        except Exception as err:
+            frappe.db.rollback()
+            frappe.log_error(frappe.get_traceback(), "Kündigung: Fakultative Rechnung {0} abbrechen".format(hv_fr.name))
+            nicht_abgebrochen.append("{0}: {1}".format(hv_fr.name, err))
+
+    if abgebrochen:
+        mitgliedschaft.add_comment('Comment', text='Aufgrund Kündigung per {0} abgebrochen: {1}'.format(
+            kuendigungs_datum.strftime("%d.%m.%Y"), ', '.join(abgebrochen)))
+        frappe.db.commit()
+
+    return {
+        'abgebrochen': abgebrochen,
+        'nicht_abgebrochen': nicht_abgebrochen
+    }
